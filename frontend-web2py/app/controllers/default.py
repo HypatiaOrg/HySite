@@ -2,9 +2,21 @@ import json
 import urllib.request
 
 
+def api_setting_text(name: str, value) -> str:
+    """A setting as the API reads it: a list is its items joined by ";" (the table columns by ","), as the
+    settings model says and as the Next.js frontend sends it. urlencode wrote a list as Python text, so an
+    empty star list went as "[]" and the API took it for a star named [] to exclude: a filter stage that
+    changed the order the database returned the rows in (found 2026-12-06)."""
+    if isinstance(value, (list, tuple, set)):
+        return (',' if name == 'tablecols' else ';').join(str(item) for item in value)
+    return value
+
+
 def api_json(path: str, settings: dict | None = None, post: bool = False) -> dict:
     """A JSON response from the API's frontend endpoints, with the settings as the query or the form body."""
     url = f'{BASE_API_URL}{path}'
+    if settings:
+        settings = {name: api_setting_text(name, value) for name, value in settings.items()}
     data = urllib.parse.urlencode(settings).encode() if settings else None
     if data and not post:
         url, data = f'{url}?{data.decode()}', None
