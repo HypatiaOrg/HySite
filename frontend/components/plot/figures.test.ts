@@ -235,6 +235,25 @@ describe("the density figure", () => {
         expect(figure.layout.height).toBe(50 + 509 + 160);
         expect(figure.layout.margin!.b).toBe(160);
     });
+    test("fills the view beyond the bins with the colour of no stars, with no gridlines over the map (2026-12-06)", () => {
+        const fill = (figure: Figure) => {
+            const shape = figure.layout.shapes![0] as {xref: string; yref: string; layer: string; fillcolor: string};
+            expect([shape.xref, shape.yref, shape.layer]).toEqual(["x domain", "y domain", "below"]);
+            return shape.fillcolor;
+        };
+        for (const figure of [densityFigure(data, true)!, densityFigure({...data, show_xyhist: true}, true)!]) {
+            expect(fill(figure)).toBe("#4e11b7");
+            expect(figure.layout.xaxis?.showgrid).toBe(false);
+            expect(figure.layout.yaxis?.showgrid).toBe(false);
+            expect(figure.layout.xaxis?.zeroline).toBe(false);
+            expect(figure.layout.yaxis?.zeroline).toBe(false);
+            const heatmap = figure.data.find((t) => t.type === "histogram2d") as {zmin: number; zauto: boolean};
+            expect(heatmap.zmin).toBe(0);
+            expect(heatmap.zauto).toBe(false);
+        }
+        // the API names the colour; an older API's answer falls back to the histograms' colour
+        expect(fill(densityFigure({...data, zero_color: "#000000"}, false)!)).toBe("#000000");
+    });
     test("drawn smaller, the colour bar keeps its distance under the plot area in pixels", () => {
         const bar = (scale: number) =>
             (densityFigure(data, false, scale)!.data[0] as {colorbar: {y: number}}).colorbar.y;

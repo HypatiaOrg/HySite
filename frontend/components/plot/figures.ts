@@ -1,6 +1,6 @@
 // The figures, as Plotly data and layout, from what the API returns. The API decided the data, the
 // target layers, the histogram series and the axes with their ranges; this only draws, as models/plot_plotly.py.
-import type {Config, Data, Layout} from "plotly.js";
+import type {Config, Data, Layout, Shape} from "plotly.js";
 import type {ScatterData, TargetsData, HistData, DensityData, AxesBins, Bins, AxisInfo} from "@/lib/plotTypes";
 
 // the site's purple (the API's settings carry it too: colors.hypatia_purple)
@@ -496,6 +496,9 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
             outlinewidth: 1,
         },
         showscale: true,
+        // the scale starts at zero stars, so its first colour always means none
+        zauto: false,
+        zmin: 0,
     };
     // the data axes framed, with the API's range (not Plotly's, which would be the bins' edges), the title 15 px
     // off the tick labels and the margins fixed, as every plot's axes
@@ -506,6 +509,7 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
         type: plotted.type,
         autorange: false,
         range: plotted.range,
+        zeroline: false,
         showline: true,
         linecolor: "black",
         mirror: true,
@@ -515,13 +519,30 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
         gridwidth: 1,
         ...frame,
     });
-    // the figure's own layout over the shared one: a tinted plot area, the title, and under the colour bar's
-    // title, on a line of its own, the "Hypatia Catalog <date>" note (on the heat map it would sit on a bin;
-    // beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06). The title is the scatter
-    // plot's, and names the saved image (issue #56)
+    // the figure's own layout over the shared one: a tinted plot area (seen in the histogram strips); under the
+    // bins, over the map's whole area, the colour of a bin with no stars, so the map fills the view without a
+    // border where the plotted range reaches beyond the bins (the owner's choice, 2026-12-06; a shape, since
+    // the plot background would colour the histogram strips too); the title; and under the colour bar's title,
+    // on a line of its own, the "Hypatia Catalog <date>" note (on the heat map it would sit on a bin; beside the
+    // colour bar's title it ran into it on a Mac's wider font, 2026-12-06). The title is the scatter plot's, and
+    // names the saved image (issue #56)
     const layout: Partial<Layout> = {
         ...baseLayout(geometry),
         plot_bgcolor: "#E5ECF6",
+        shapes: [
+            {
+                type: "rect",
+                xref: "x domain",
+                yref: "y domain",
+                x0: 0,
+                x1: 1,
+                y0: 0,
+                y1: 1,
+                layer: "below",
+                fillcolor: data.zero_color ?? data.histogram_color,
+                line: {width: 0},
+            } as Shape,
+        ],
         bargap: 0.05,
         showlegend: false,
         title: plotTitle(selectionTitle(data.star_count, data.planet_count)),
@@ -553,9 +574,9 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
             yaxis: "y",
         });
         Object.assign(heatmap, {xaxis: "x", yaxis: "y"});
-        // the heat map's axes framed, with white gridlines on the coloured background; the histograms' count
-        // axes with the page's gridlines toggle
-        const frame = {showgrid: true, gridcolor: "white", linewidth: 1};
+        // the heat map's axes framed, without gridlines (none over the map, the owner's choice, 2026-12-06); the
+        // histograms' count axes with the page's gridlines toggle
+        const frame = {showgrid: false, linewidth: 1};
         const counts = {autorange: true, showgrid: gridlines, gridcolor: "#e5e5e5", zeroline: false, automargin: false};
         Object.assign(layout, {
             xaxis: {...dataAxis(axes.xaxis.label, xr, frame), domain: geometry.pointsX},

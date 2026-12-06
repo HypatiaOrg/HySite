@@ -184,7 +184,7 @@ def density_data(graph_data: dict, axis_mapping: dict, settings) -> dict:
     if len(xaxis):
         axes['xaxis']['log'] = bool(axes['xaxis']['log'] and np.all(xaxis > 0))
         axes['yaxis']['log'] = bool(axes['yaxis']['log'] and np.all(yaxis > 0))
-    color_palette, scale, histogram_color = color_scale(settings.get('color_palette', None))
+    color_palette, scale, first_color = color_scale(settings.get('color_palette', None))
     return dict(
         labels=graph_data['labels'],
         star_count=graph_data['star_count'],
@@ -196,6 +196,10 @@ def density_data(graph_data: dict, axis_mapping: dict, settings) -> dict:
         show_xyhist=is_true_str(settings.get('show_xyhist', 'false')),
         color_palette=color_palette,
         color_scale=scale,
-        histogram_color=histogram_color,
+        # the scale's first colour: the histograms along the axes, and the colour of a bin with no stars, which
+        # the map's plot area takes beyond the bins so the map fills the view with no border (the owner's
+        # choice, 2026-12-06)
+        histogram_color=first_color,
+        zero_color=first_color,
         bin_tags=BIN_TAGS,
     )

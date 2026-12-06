@@ -65,8 +65,16 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
     const plot = document.querySelector('.js-plotly-plot, .plotly-graph-div');
     return { title: box(plotText(/stars selected|planets selected/)), barTitle: box(plotText(/Number of stars per bin/)),
              note: box(plotText(/^Hypatia Catalog \\d{4}-\\d{2}-\\d{2}$/)), plot: box(plot),
-             svgHeight: plot.querySelector('svg.main-svg').getBoundingClientRect().height };
+             svgHeight: plot.querySelector('svg.main-svg').getBoundingClientRect().height,
+             // the fill under the map against the heat map's scale, and the map's axes' gridlines, as drawn
+             background: (plot._fullLayout.shapes.find((s) => s.xref === 'x domain' && s.yref === 'y domain') || {}).fillcolor,
+             zeroColor: plot._fullData.find((t) => t.type === 'histogram2d').colorscale[0][1],
+             gridlines: [plot._fullLayout.xaxis.showgrid, plot._fullLayout.yaxis.showgrid,
+                         plot._fullLayout.xaxis.zeroline, plot._fullLayout.yaxis.zeroline] };
   })()`);
+  ok(`${frontend}: the map's area is filled with the colour of a bin with no stars, so the map fills the view (2026-12-06)`,
+    density.background === density.zeroColor, JSON.stringify({ background: density.background, zeroColor: density.zeroColor }));
+  ok(`${frontend}: no gridlines or zero lines over the map`, density.gridlines.every((g) => g === false), JSON.stringify(density.gridlines));
   ok(`${frontend}: the Density Map has the "stars selected" title`, Boolean(density.title), JSON.stringify(density.title));
   ok(`${frontend}: the date note sits under the colour bar's title, not beside it`,
     density.note && density.barTitle && density.note.top >= density.barTitle.bottom, JSON.stringify({ note: density.note, barTitle: density.barTitle }));

@@ -56,6 +56,8 @@ export type DensityData = ScatterData & {
     color_palette: string;
     color_scale: Array<[number, string]> | string;
     histogram_color: string;
+    // the colour of a bin with no stars, the scale's first colour (an older API answers without it)
+    zero_color?: string;
     bin_tags: Array<string>;
 };
 
