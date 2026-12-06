@@ -116,6 +116,38 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
   }
   ok(`${frontend}: the data area is 650 by 509 px`, first.area[2] === 650 && first.area[3] === 509, JSON.stringify(first.area));
 
+  // the scatter plot with a z axis: the colour bar beside the plot, as tall as the data area, its title inside the
+  // figure; the data area as it was (2026-12-06). The web2py page takes the z axis from its menu, the Next.js
+  // page from its URL
+  if (frontend === 'web2py') {
+    await page.goto(base + pages.web2py.scatter, { waitUntil: 'networkidle' });
+    await drawn();
+    await page.click('#zaxis1-dropdown');
+    await page.click('#zaxis1-teff');
+    await page.waitForTimeout(2500);
+  } else {
+    await page.goto(base + pages.next.scatter + '?zaxis1=teff', { waitUntil: 'networkidle' });
+  }
+  await drawn();
+  const coloured = await page.evaluate(`(() => {
+    const box = ${box}; const plotText = ${plotText};
+    const plot = document.querySelector('.js-plotly-plot, .plotly-graph-div');
+    const fl = plot._fullLayout; const x = fl.xaxis, y = fl.yaxis;
+    return { area: [Math.round(x._offset), Math.round(y._offset), Math.round(x._length), Math.round(y._length)],
+             plot: box(plot), bar: box(plot.querySelector('.cbfills')), title: box(plotText(/Effective Temperature/)),
+             ticks: [...plot.querySelectorAll('.cbaxis text')].map((t) => box(t)) };
+  })()`);
+  ok(`${frontend}: with a z axis the data area is still 650 by 509 px at x 70, y 50`,
+    JSON.stringify(coloured.area) === JSON.stringify([70, 50, 650, 509]), JSON.stringify(coloured.area));
+  ok(`${frontend}: the colour bar stands beside the plot, as tall as the data area, 20 px thick`,
+    coloured.bar && coloured.bar.left >= coloured.plot.left + 70 + 650 + 10 && Math.abs((coloured.bar.bottom - coloured.bar.top) - 509) <= 2
+      && Math.abs(coloured.bar.top - (coloured.plot.top + 50)) <= 2 && coloured.bar.right - coloured.bar.left >= 19,
+    JSON.stringify({ bar: coloured.bar, plot: coloured.plot }));
+  ok(`${frontend}: the colour bar's title and tick labels are drawn inside the figure`,
+    coloured.title && coloured.title.right <= coloured.plot.right && coloured.ticks.length > 0 && coloured.ticks.every((t) => t.right <= coloured.plot.right),
+    JSON.stringify({ title: coloured.title, ticks: coloured.ticks.slice(0, 2), plot: coloured.plot }));
+  if (shots) await page.screenshot({ path: `${shots}/${frontend}-scatter-colorbar.png` });
+
   // the Next.js histogram page: a typed bin size goes when the axis changes
   if (frontend === 'next') {
     await page.goto(base + pages.next.hist + '?hist_bin_size=0.3', { waitUntil: 'networkidle' });
