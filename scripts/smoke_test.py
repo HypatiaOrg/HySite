@@ -29,6 +29,8 @@ import urllib.request
 # a star kept in the sample database by scripts/make_test_data.py (38 Vir); the API matches
 # catalog names such as HIP or HD numbers, not common names
 TEST_STAR = "HIP 62875"
+# in a list of checks: forget the session cookie, like a new visitor
+NEW_SESSION = "new session"
 
 def bins_check(axis: str | None, **expected):
     """A check on the bins in an API response (api.web2py.density: start, end, size, mode, warning), as data
@@ -135,6 +137,9 @@ NEXT_CHECKS = [
 
 WEB2PY_CHECKS = [
     # web2py frontend pages
+    # the table page first, with no session: it answered 500 to a visitor no plot page had set up (found 2026-12-05)
+    (NEW_SESSION, None),
+    ("/hypatia/default/table", "<table"),
     ("/", "Hypatia Catalog"),
     # each .load fragment needs the session settings its parent page makes, so the parent comes first
     ("/hypatia/default/launch", "Hypatia Catalog"),
@@ -319,8 +324,6 @@ def large_request_checks(frontend: str, base_url: str) -> list[tuple]:
 
 # keeps cookies (web2py's session) between requests, like a browser
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-# in the list of checks: forget the session cookie, like a new visitor
-NEW_SESSION = "new session"
 
 
 def new_session() -> None:
