@@ -2,8 +2,10 @@
 // controls under the plot start clear of the x axis label (the histogram page's Bin size box lay over
 // "[Fe/H]" on the Next.js page, 2026-12-06); the Density Map carries the "N stars selected" title and the
 // "Hypatia Catalog <date>" note on a line of its own under the colour bar's title (issue #56; the note ran
-// into the title on 2026-12-06); and, on the Next.js page, a changed axis empties its bin size box (issue
-// #56; the web2py page's reset is checked by the smoke test, which can see its session).
+// into the title on 2026-12-06); on the Next.js page, a changed axis empties its bin size box (issue
+// #56; the web2py page's reset is checked by the smoke test, which can see its session); and the Scatter,
+// Target Lists and Density Map plots show one view of the data: the same data area, in pixels and in place,
+// with the same ranges and ticks, the histograms along the axes on or off (the owner's choice, 2026-12-06).
 //
 //   npm install playwright-core            (anywhere; then run from that folder, or set NODE_PATH)
 //   node scripts/plot_check.js web2py http://localhost screenshots/some-folder
@@ -13,9 +15,11 @@
 const { chromium } = require('playwright-core');
 const [frontend, base, shots] = process.argv.slice(2);
 const pages = {
-  web2py: { hist: '/hypatia/default/hist', density: '/hypatia/default/density' },
-  next: { hist: '/hist', density: '/density' },
+  web2py: { hist: '/hypatia/default/hist', density: '/hypatia/default/density', scatter: '/hypatia/default/launch', targets: '/hypatia/default/targets' },
+  next: { hist: '/hist', density: '/density', scatter: '/scatter', targets: '/targets' },
 };
+// the histograms toggle of each of the three plots of the data, by its checkbox id (both frontends)
+const histToggle = { scatter: 'show_scatter_hist', targets: 'show_targets_hist', density: 'show_xyhist' };
 if (!pages[frontend] || !base) {
   console.error('usage: node scripts/plot_check.js web2py|next <base_url> [screenshot folder]');
   process.exit(2);
@@ -70,6 +74,39 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
     density.note && density.note.bottom <= density.plot.bottom && Math.abs(density.svgHeight - (density.plot.bottom - density.plot.top)) <= 1,
     JSON.stringify({ note: density.note, plot: density.plot, svgHeight: density.svgHeight }));
   if (shots) await page.screenshot({ path: `${shots}/${frontend}-density-note.png` });
+
+  // the three plots of the data, each with its histograms off and on: one data area, one set of ranges and ticks
+  const view = () => page.evaluate(() => {
+    const plot = document.querySelector('.js-plotly-plot, .plotly-graph-div');
+    const fl = plot._fullLayout; const x = fl.xaxis, y = fl.yaxis;
+    return { area: [Math.round(x._offset), Math.round(y._offset), Math.round(x._length), Math.round(y._length)],
+             xrange: x.range.map((v) => +v.toFixed(6)), yrange: y.range.map((v) => +v.toFixed(6)),
+             xticks: (x._vals || []).map((t) => +t.x.toFixed(6)), yticks: (y._vals || []).map((t) => +t.x.toFixed(6)) };
+  });
+  const views = {};
+  for (const kind of ['scatter', 'targets', 'density']) {
+    await page.goto(base + pages[frontend][kind], { waitUntil: 'networkidle' });
+    await drawn();
+    const on = await page.isChecked('#' + histToggle[kind]);
+    views[`${kind} histograms ${on ? 'on' : 'off'}`] = await view();
+    await page.click('#' + histToggle[kind]);   // the toggle redraws the plot (the web2py page through its session)
+    await page.waitForTimeout(2500);
+    await drawn();
+    views[`${kind} histograms ${on ? 'off' : 'on'}`] = await view();
+    await page.click('#' + histToggle[kind]);   // back as it was
+    await page.waitForTimeout(1500);
+  }
+  // the area's size and left edge are one; its top is 50 px down, or 193 with the histogram strip above it
+  const first = Object.values(views)[0];
+  for (const [name, one] of Object.entries(views)) {
+    const top = name.endsWith('on') ? 50 + 143 : 50;
+    ok(`${frontend}: ${name}: the data area is ${first.area[2]} by ${first.area[3]} px at x ${first.area[0]}, y ${top}`,
+      one.area[0] === first.area[0] && one.area[1] === top && one.area[2] === first.area[2] && one.area[3] === first.area[3], JSON.stringify(one.area));
+    ok(`${frontend}: ${name}: the ranges and ticks are the scatter plot's`,
+      JSON.stringify([one.xrange, one.yrange, one.xticks, one.yticks]) === JSON.stringify([first.xrange, first.yrange, first.xticks, first.yticks]),
+      JSON.stringify([one.xrange, one.yrange]));
+  }
+  ok(`${frontend}: the data area is 650 by 509 px`, first.area[2] === 650 && first.area[3] === 509, JSON.stringify(first.area));
 
   // the Next.js histogram page: a typed bin size goes when the axis changes
   if (frontend === 'next') {
