@@ -113,6 +113,15 @@ def mentions(*words: str):
     return problem
 
 
+def self_hosted(body: str) -> str | None:
+    """A check that a page loads every script and stylesheet from the site itself, so the site depends on no
+    content delivery network (the owner's choice, 2026-12-06; select2 came from cdnjs.cloudflare.com before).
+    Google Analytics is the one outside script the page keeps."""
+    tags = re.findall(r'<(?:script|link)\b[^>]*?(?:src|href)="(https?://[^"]+)"', body)
+    outside = [url for url in tags if not url.startswith('https://www.googletagmanager.com/')]
+    return f"scripts or stylesheets loaded from outside the site: {outside}" if outside else None
+
+
 # (path, what the response must be[, form data to POST]): "json" parses as non-empty JSON, "found" is
 # JSON for a star the API found, "png" is an image, a function is given the response's text and returns what
 # is wrong or None, any other string must appear in the page
@@ -124,6 +133,10 @@ CHECKS = [
     ("/", "Hypatia Catalog"),
     # each .load fragment needs the session settings its parent page makes, so the parent comes first
     ("/hypatia/default/launch", "Hypatia Catalog"),
+    # the page's scripts and stylesheets are the site's own, select2 among them (self-hosted since 2026-12-06)
+    ("/hypatia/default/launch", self_hosted),
+    ("/hypatia/static/js/select2.min.js", "Select2 4.0.13"),
+    ("/hypatia/static/css/select2.min.css", ".select2-container"),
     ("/hypatia/default/graph.load", "plotly-graph-div"),
     # the axis labels are drawn at the size the Bokeh plots used (once shipped at 2 pixels: invisible)
     ("/hypatia/default/graph.load", '"tickfont":{"size":16}'),
