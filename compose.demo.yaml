@@ -1,0 +1,47 @@
+# The demo of the Next.js frontend at new.hypatiacatalog.com: this checkout's stack (a branch ahead of main)
+# running beside the production stack on the same server, for the science team to try. Deployed by HyRoute's
+# update/demo.sh; by hand:
+#
+#   docker compose -p hysite-demo --env-file .env --env-file versions.env -f compose.yaml -f compose.demo.yaml up --build --detach
+#   python3 scripts/smoke_test.py next http://127.0.0.1:8090
+#
+# No database of its own: .env names the production database and a read-only user (MONGO_HOST, CLIENT_TLS,
+# COMPOSE_PROFILES=api), as a development copy does. Its containers live on a network of their own,
+# hynet-demo, so the service names shared with production (django-api, next-frontend) never resolve to the
+# demo from the production network, and the HTTPS edge (HyRoute) joins hynet-demo to reach nginx-demo, the
+# one name the demo has that production has not. web2py is not started: new.hypatiacatalog.com is the
+# Next.js frontend, and the API answers on /hypatia/api/ as on the main site (nginx/api-locations.conf).
+services:
+    web-to-py:
+        # not started (no such profile): the demo host serves the Next.js frontend only
+        profiles: ["web2py"]
+
+    next-frontend:
+        container_name: next-frontend-demo
+
+    django-api:
+        container_name: backend-demo
+
+    nginx-hysite:
+        # not started: its service name would be one more "nginx-hysite" for the edge to find; nginx-demo
+        # below is the same nginx under the demo's own name
+        profiles: ["production-only"]
+
+    nginx-demo:
+        container_name: nginx-demo
+        image: ${NGINX_IMAGE:-nginx:alpine}
+        restart: "${RESTART_POLICY:-no}"
+        ports:
+            # for checks on the server itself; the edge reaches port 80 by the container's name
+            - "${DEMO_PORT:-127.0.0.1:8090}:80"
+        volumes:
+            - "./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro"
+            - "./nginx/api-locations.conf:/etc/nginx/hysite/api-locations.conf:ro"
+            - "django_static:/django/static:ro"
+        depends_on: [next-frontend, django-api]
+        networks:
+            - hynet
+
+networks:
+    hynet:
+        name: hynet-demo
