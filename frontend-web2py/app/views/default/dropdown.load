@@ -30,15 +30,14 @@
   </ul>
 </div>
 
-<div id="{{=request.vars.id}}1-hideonproperty" {{if str(request.vars.value1).islower():}}style="display:none;"{{pass}}>
-  <div class="btn-group">
-    <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" id="{{=request.vars.id}}2-dropdown">
-      {{=request.vars.value2.replace('_', ' ')}} <span class="caret"></span>
-    </button>
-    <ul class="dropdown-menu dropdown-menu-right">
-      {{=XML(build_periodic_table(table_id=request.vars.id+"2",show_species=True,allow_h=True))}}
-    </ul>
-  </div>
+{{# The denominator's menu is a table cell built like the numerator's, so the two buttons sit level (a wrapper div, shown by jQuery as a block, put it a few pixels lower: issue #56); it is hidden while a stellar or planet property is chosen }}
+<div id="{{=request.vars.id}}1-hideonproperty" class="btn-group" style="display:{{='none' if str(request.vars.value1).islower() else 'table-cell'}};">
+  <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" id="{{=request.vars.id}}2-dropdown">
+    {{=request.vars.value2.replace('_', ' ')}} <span class="caret"></span>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-right">
+    {{=XML(build_periodic_table(table_id=request.vars.id+"2",show_species=True,allow_h=True))}}
+  </ul>
 </div>
 
 {{if request.vars.filter:}}
@@ -93,12 +92,11 @@
             $("#"+id).val(value);
             if(value[0].toLowerCase() == value[0])
             {
-                $("#"+id+"-hideonproperty").hide();
+                $("#"+id+"-hideonproperty").css("display", "none");
             }
             else
             {
-                $("#"+id+"-hideonproperty").show();
-                $("#"+id+"-hideonproperty").attr("display","table-cell");
+                $("#"+id+"-hideonproperty").css("display", "table-cell");
             }
             update_notices();
         }
