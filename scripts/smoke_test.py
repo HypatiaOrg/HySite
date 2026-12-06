@@ -115,6 +115,9 @@ CHECKS = [
      {"xaxis1": "Fe", "xaxis2": "H", "toggle_vars": "show_scatter_hist,xaxislog"}),
     ("/hypatia/default/table", "<table"),
     ("/hypatia/default/table.load", "<table"),
+    ("/hypatia/default/help", "GETTING STARTED"),
+    # the Help page links the two GitHub issue forms (.github/ISSUE_TEMPLATE)
+    ("/hypatia/default/help", mentions("issues/new?template=bug_report.yml", "issues/new?template=feature_request.yml")),
     # changing the plot settings (last, since the new settings stay in the session) must change the plot. Posted the way the page's jQuery does it, with
     # "; charset=UTF-8" in the content type, which some web2py versions ignored (HySite issue #32)
     # (the axis label "[Ca/H]" as Plotly's HTML writes it, with the slash escaped)
