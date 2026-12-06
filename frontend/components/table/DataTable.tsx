@@ -151,8 +151,12 @@ export default function DataTable({summary, settings, onChange, showTargets, def
                             style={copy ? {width: fixedHeader?.cellWidths[index]} : undefined}
                             className={
                                 "text-center border-b-2 border-hypurple p-[5px] align-bottom font-bold" +
-                                // the first column (the star's name) is only as wide as its names
-                                (column === "star_id" ? " w-[1%] whitespace-nowrap" : "")
+                                // the first column (the star's name) is only as wide as its names; a reference
+                                // column is 260 px (width and minimum alike, as the web2py table: a preferred
+                                // width alone is squeezed once the columns overflow the page, a minimum alone
+                                // lets the column grow to its longest entry) and its cells wrap (issue #56)
+                                (column === "star_id" ? " w-[1%] whitespace-nowrap" : "") +
+                                (column.endsWith("_ref") ? " w-[260px] min-w-[260px]" : "")
                             }
                             aria-sort={sort.column === column ? (sort.reverse ? "descending" : "ascending") : undefined}
                         >
@@ -254,7 +258,17 @@ export default function DataTable({summary, settings, onChange, showTargets, def
                                         const lines = Array.isArray(cell) ? cell : [cell];
                                         const hover = table.hover[r]?.[c] ?? undefined;
                                         return (
-                                            <td key={c} className="p-[5px] text-center whitespace-nowrap">
+                                            <td
+                                                key={c}
+                                                // a reference cell wraps (a star measured by several catalogs
+                                                // lists them all), so one long list does not widen the column
+                                                className={
+                                                    "p-[5px] text-center " +
+                                                    (column.endsWith("_ref")
+                                                        ? "whitespace-normal"
+                                                        : "whitespace-nowrap")
+                                                }
+                                            >
                                                 {lines.map((line, i) => (
                                                     <span
                                                         key={i}
