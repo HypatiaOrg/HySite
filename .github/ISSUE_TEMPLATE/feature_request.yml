@@ -1,0 +1,49 @@
+name: Feature request
+description: Something you wish the Hypatia Catalog website, its plots, its table or its API could do.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the suggestion. Requests about the data and what the site shows are decided by the
+        Hypatia Catalog science team, so the science use behind a request is the most useful part of it.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you are trying to do
+      description: The science question or task, and what gets in the way today.
+      placeholder: I want to compare [Mg/Fe] for the HWO Tier 1 stars against the thin disk, but...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like the site to do
+      description: The feature as you picture it. A sketch, a mock-up or an example from another site is welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Which part of the site
+      multiple: true
+      options:
+        - Scatter plot
+        - Target Lists plot
+        - Density Map
+        - Histogram
+        - Table and downloads
+        - API
+        - Help, About or other text pages
+        - Something else
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do instead today
+      description: A workaround, another tool, or nothing.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Papers or catalogs this relates to, who else would use it, how urgent it is for you.
