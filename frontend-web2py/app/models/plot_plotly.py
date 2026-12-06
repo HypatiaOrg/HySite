@@ -31,20 +31,26 @@ DATA_WIDTH = PLOT_WIDTH - PLOT_MARGIN_LEFT - 30
 DATA_HEIGHT = 509
 MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM = 50, 30, 66   # the bottom one holds the tick labels and the axis title
 HISTOGRAM_STRIP, HISTOGRAM_GAP = 130, 13
+# the Scatter plot's colour bar (a z axis): room beside the plot in the right margin for the bar, COLORBAR_SIDE_GAP
+# px off the plot, its tick labels and its title; the bar is as tall as the data area. Until 2026-12-06 the bar
+# lay 0.4 of the plot tall at the plot's edge, and once the margins stopped growing for it (the one view of the
+# data) its labels and title were cut off at the figure's edge
+COLORBAR_SIDE, COLORBAR_SIDE_GAP, COLORBAR_THICKNESS = 105, 15, 20
 LEGEND_ROW = 22   # px: one row of the Target Lists legend under the plot
 LEGEND_PER_ROW = 5   # entries in a row of that legend
 
 
-def figure_geometry(show_hist: bool, bottom_extra: int = 0) -> dict:
+def figure_geometry(show_hist: bool, bottom_extra: int = 0, right_extra: int = 0) -> dict:
     """The figure's width, height and margins around the fixed data area, and the paper domains of the data
     axes and of the histograms' count axes: with show_hist the plot grows by a strip and a gap above and
     beside the data area; bottom_extra is room under the x axis title (the Density Map's colour bar, the
-    Target Lists legend). Every figure of the three plots is laid out by this, so their data areas coincide."""
+    Target Lists legend), right_extra room beside the plot (the Scatter plot's colour bar). Every figure of the
+    three plots is laid out by this, so their data areas coincide."""
     extent_w = DATA_WIDTH + (HISTOGRAM_GAP + HISTOGRAM_STRIP if show_hist else 0)
     extent_h = DATA_HEIGHT + (HISTOGRAM_GAP + HISTOGRAM_STRIP if show_hist else 0)
-    margin = dict(l=PLOT_MARGIN_LEFT, r=MARGIN_RIGHT, t=MARGIN_TOP, b=MARGIN_BOTTOM + bottom_extra)
+    margin = dict(l=PLOT_MARGIN_LEFT, r=MARGIN_RIGHT + right_extra, t=MARGIN_TOP, b=MARGIN_BOTTOM + bottom_extra)
     return dict(
-        width=PLOT_MARGIN_LEFT + extent_w + MARGIN_RIGHT, height=MARGIN_TOP + extent_h + margin['b'],
+        width=PLOT_MARGIN_LEFT + extent_w + margin['r'], height=MARGIN_TOP + extent_h + margin['b'],
         margin=margin, extent=(extent_w, extent_h),
         points_x=[0, DATA_WIDTH / extent_w], points_y=[0, DATA_HEIGHT / extent_h],
         hist_x=[(DATA_WIDTH + HISTOGRAM_GAP) / extent_w, 1], hist_y=[(DATA_HEIGHT + HISTOGRAM_GAP) / extent_h, 1],
@@ -297,10 +303,11 @@ def create_plotly_scatter(name: list[str],
                           bins: dict | None = None, show_hist: bool = False,
                           axes: dict | None = None,
                           ) -> tuple[str, dict]:
-    """The scatter plot; with a z axis, the points are coloured on a Viridis scale with a colour bar. With
-    show_hist, histograms of the points along each axis (bins from the API, api.web2py.density). The axes'
-    ranges and types come from the API's axes (api.web2py.plots). Returns the figure's HTML and the axis
-    types it drew ('log' or 'linear', by axis; log_bin_warnings)."""
+    """The scatter plot; with a z axis, the points are coloured on a Viridis scale with a colour bar beside
+    the plot, as tall as the data area, in room the right margin makes for it (COLORBAR_SIDE). With show_hist,
+    histograms of the points along each axis (bins from the API, api.web2py.density). The axes' ranges and
+    types come from the API's axes (api.web2py.plots). Returns the figure's HTML and the axis types it drew
+    ('log' or 'linear', by axis; log_bin_warnings)."""
     # if there is no data, then return a message
     if not xaxis:
         return 'No data points to display', {}
@@ -309,13 +316,19 @@ def create_plotly_scatter(name: list[str],
     axes = axes or {}
     labels = {'xaxis': x_label if x_label else 'X Axis', 'yaxis': y_label if y_label else 'Y Axis'}
     has_zaxis = bool(has_zaxis and len(zaxis))
+    geometry = figure_geometry(show_hist, right_extra=COLORBAR_SIDE if has_zaxis else 0)
     marker = dict(size=8, color=HYPATIA_PURPLE, opacity=0.5, line=dict(color=HYPATIA_PURPLE, width=1))
     customdata = None
     if has_zaxis:
         zaxis = np.asarray(zaxis, dtype=float)
         labels['zaxis'] = z_label if z_label else 'Z Axis'
         customdata = zaxis
-        colorbar = dict(title=dict(text=labels['zaxis'].replace('_', ' '), side='right'), len=0.4, thickness=15,
+        # beside the plot (past the histogram strip when there is one), from the data area's bottom to its top
+        # exactly: Plotly pads the bar's colours 10 px inside its length and offset unless told not to
+        extent_w = geometry['extent'][0]
+        colorbar = dict(title=dict(text=labels['zaxis'].replace('_', ' '), side='right'),
+                        x=1 + COLORBAR_SIDE_GAP / extent_w, xanchor='left', y=0, yanchor='bottom',
+                        len=geometry['points_y'][1], thickness=COLORBAR_THICKNESS, xpad=0, ypad=0,
                         outlinecolor='#cccccc', outlinewidth=1)
         # a log colour scale: the colours follow log10 of the value, the colour bar's ticks show the values
         if do_zlog and np.all(zaxis > 0):
@@ -334,7 +347,6 @@ def create_plotly_scatter(name: list[str],
     y_range, y_type = plotted_axis(axes.get('yaxis'), yaxis)
     fig.update_xaxes(range=x_range, type=x_type, **axis_style(labels['xaxis'], do_gridlines))
     fig.update_yaxes(range=y_range, type=y_type, **axis_style(labels['yaxis'], do_gridlines))
-    geometry = figure_geometry(show_hist)
     if show_hist:
         add_marginal_histograms(fig, [dict(x=xaxis, y=yaxis, color=HYPATIA_PURPLE, name='Stars')], bins,
                                 x_type, y_type, do_gridlines, geometry)
@@ -470,13 +482,16 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
                           xaxisinv: bool = False, yaxisinv: bool = False,
                           do_gridlines: bool = False, show_xyhist: bool = True,
                           star_count: int = None, planet_count: int = None,
-                          axes: dict | None = None,
+                          axes: dict | None = None, zero_color: str | None = None,
                           ) -> str:
     """The density map: a heat map of the points, with histograms along the axes when wanted. The API
     decided the points, the bins (start, end and size of each axis), the colours and the axes with their
     ranges (api.web2py.density, api.web2py.plots): the map takes the Scatter plot's data area and ranges, so
-    the two lay over each other (2026-12-06). The title and the "Hypatia Catalog <date>" note are the other
-    plots' (issue #56)."""
+    the two lay over each other (2026-12-06). The plotted range reaches beyond the bins, and the map's area
+    is filled under the bins with the colour of a bin with no stars (zero_color, the scale's first colour; the
+    histograms' colour from an older API), with no gridlines over the map: the map fills the view without a
+    border (the owner's choice, 2026-12-06). The histogram strips keep their tinted background. The colour scale starts at zero stars so that colour always means none. The title
+    and the "Hypatia Catalog <date>" note are the other plots' (issue #56)."""
     # if there is no data, then return a message
     if not xaxis or not x_bins or not y_bins:
         return 'No data points to display'
@@ -496,11 +511,16 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
                     x=data_fraction / 2, xanchor='center', len=data_fraction, y=-COLORBAR_GAP / extent_h,
                     yanchor='top', thickness=15, outlinecolor='#cccccc', outlinewidth=1)
     fig = go.Figure(go.Histogram2d(x=xaxis, y=yaxis, xbins=xbins, ybins=ybins, name='Density',
-                                   colorscale=color_scale, colorbar=colorbar, showscale=True))
+                                   colorscale=color_scale, colorbar=colorbar, showscale=True,
+                                   zauto=False, zmin=0))
+    # the map's whole area, under the bins, in the colour of no stars (a shape over the axes' domain: the plot
+    # background would colour the histogram strips too)
+    fig.add_shape(type='rect', xref='x domain', yref='y domain', x0=0, x1=1, y0=0, y1=1, layer='below',
+                  fillcolor=zero_color or histogram_color, line=dict(width=0))
     # the data axes framed, with the API's range (not Plotly's, which would be the bins' edges), the title
     # 15 px off the tick labels and the margins fixed, as every plot's axes (axis_style)
     def data_axis(label, axis_type, inverse, plotted, **style):
-        return dict(density_axis(axis_type, inverse, **style), autorange=False, range=plotted,
+        return dict(density_axis(axis_type, inverse, **style), autorange=False, range=plotted, zeroline=False,
                     title=dict(text=label, font=dict(size=AXIS_FONT_SIZE), standoff=15), automargin=False,
                     tickfont=dict(size=AXIS_FONT_SIZE), domain=None)
     if show_xyhist:
@@ -511,23 +531,21 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
                                    name=x_label or 'X', hovertemplate='%{y}', yaxis='y2'))
         fig.add_trace(go.Histogram(y=yaxis, ybins=ybins, marker=histogram_marker, showlegend=False,
                                    name=y_label or 'Y', hovertemplate='%{x}', xaxis='x2'))
-        # the heat map's axes framed, with white gridlines on the coloured background; the histograms' count
-        # axes with the page's gridlines toggle
+        # the heat map's axes framed, without gridlines; the histograms' count axes with the page's gridlines
+        # toggle
         counts = dict(autorange=True, showgrid=do_gridlines, gridcolor='#e5e5e5', zeroline=False, automargin=False)
         fig.update_layout(
-            xaxis=dict(data_axis(x_label, x_type, xaxisinv, x_range, gridcolor='white', linewidth=1),
-                       domain=geometry['points_x']),
-            yaxis=dict(data_axis(y_label, y_type, yaxisinv, y_range, gridcolor='white', linewidth=1),
-                       domain=geometry['points_y']),
+            xaxis=dict(data_axis(x_label, x_type, xaxisinv, x_range, linewidth=1), domain=geometry['points_x']),
+            yaxis=dict(data_axis(y_label, y_type, yaxisinv, y_range, linewidth=1), domain=geometry['points_y']),
             yaxis2=dict(counts, domain=geometry['hist_y'], anchor='x'),
             xaxis2=dict(counts, domain=geometry['hist_x'], anchor='y'),
         )
     else:
         fig.update_layout(xaxis=data_axis(x_label, x_type, xaxisinv, x_range, linewidth=2),
                           yaxis=data_axis(y_label, y_type, yaxisinv, y_range, linewidth=2))
-    # the figure's own layout over the shared one: a tinted plot area, the title, and under the colour bar's
-    # title, on a line of its own, the "Hypatia Catalog <date>" note (on the heat map it would sit on a bin;
-    # beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06)
+    # the figure's own layout over the shared one: a tinted plot area (seen in the histogram strips), the title,
+    # and under the colour bar's title, on a line of its own, the "Hypatia Catalog <date>" note (on the heat map
+    # it would sit on a bin; beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06)
     return figure_html(fig, div_id='density-plot', geometry=geometry, plot_bgcolor='#E5ECF6', bargap=0.05,
                        showlegend=False, title=plot_title(selection_title(star_count, planet_count)),
                        annotations=[citation(y_shift=-148)])

@@ -88,6 +88,17 @@ def ranges_check(body: str) -> str | None:
     return None
 
 
+def zero_color_check(body: str) -> str | None:
+    """The density answer names the colour of a bin with no stars: the scale's first colour, which also colours
+    the histograms (the map's plot area takes it beyond the bins, 2026-12-06)."""
+    data = json.loads(body)
+    scale = data.get('color_scale')
+    first = scale[0][1] if isinstance(scale, list) else data.get('histogram_color')
+    if data.get('zero_color') != first or data.get('histogram_color') != first:
+        return f"zero_color {data.get('zero_color')!r} and histogram_color {data.get('histogram_color')!r} are not the scale's first colour {first!r}"
+    return None
+
+
 def hist_check(body: str) -> str | None:
     """A check that a v2 data response in histogram mode is the histogram the API page describes: a count, the
     x axis label, and the three arrays, with one more edge than there are bins."""
@@ -159,6 +170,9 @@ CHECKS = [
     # (bin sizes by keyword and by number, another colour scale, the marginal histograms off)
     ("/hypatia/default/density", "Hypatia Catalog"),
     ("/hypatia/default/graph_density.load", "plotly-graph-div"),
+    # the map's area is filled under the bins with the colour of a bin with no stars (HyPurple's first colour),
+    # so the map fills the view beyond the bins without a border (2026-12-06)
+    ("/hypatia/default/graph_density.load", '"fillcolor":"#4e11b7"'),
     ("/hypatia/default/graph_density.load", "plotly-graph-div",
      {"xhist_bin_size": "error", "yhist_bin_size": "0.05", "color_palette": "Viridis", "toggle_vars": "show_xyhist"}),
     # the "error" rule with a menu choice that has no error (Spectral Type): the fragment shows the API's warning
@@ -243,6 +257,7 @@ CHECKS = [
     ("/hypatia/api/frontend/scatter/?xaxis1=Fe&yaxis1=Si", ranges_check),
     ("/hypatia/api/frontend/targets/?xaxis1=Fe&yaxis1=Si", ranges_check),
     ("/hypatia/api/frontend/density/?xaxis1=Fe&yaxis1=Si", ranges_check),
+    ("/hypatia/api/frontend/density/?xaxis1=Fe&yaxis1=Si", zero_color_check),
     ("/hypatia/api/frontend/hist/?xaxis1=Fe&hist_bin_size=error", "json"),
     # a stellar parameter's "error" bins from the hand-set table (api.web2py.density.PARAMETER_ERRORS: 150 K; the bin
     # count cap, MAX_BINS, would only widen them over a 30,000 K range), and for a menu choice without an error (Disk)

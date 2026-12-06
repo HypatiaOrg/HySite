@@ -281,6 +281,7 @@ def graph_density():
                                 x_bins=bins.get('xaxis', None), y_bins=bins.get('yaxis', None),
                                 color_scale=graph_data['color_scale'],
                                 histogram_color=graph_data['histogram_color'],
+                                zero_color=graph_data.get('zero_color', None),
                                 do_gridlines=settings['gridlines'],
                                 show_xyhist=graph_data['show_xyhist'],
                                 star_count=graph_data.get('star_count', None),
