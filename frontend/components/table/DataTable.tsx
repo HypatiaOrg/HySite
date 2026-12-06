@@ -1,7 +1,8 @@
 "use client";
 // The data table under the plots: the API builds it (columns, display strings, hover text); this shows it,
-// sorts by a click on a header, loads every row on request, and downloads it.
-import React, {useMemo, useState} from "react";
+// sorts by a click on a header, loads every row on request, and downloads it. The header stays in view
+// while the window is scrolled into the table, as on the web2py page (components/table/useFixedHeader.ts).
+import React, {useMemo, useRef, useState} from "react";
 import type {Summary} from "@/lib/summary";
 import type {Settings} from "@/lib/settings";
 import {listOf} from "@/lib/settings";
@@ -10,6 +11,7 @@ import {useFetchedData} from "@/components/plot/useFetchedData";
 import PeriodicTable from "@/components/settings/PeriodicTable";
 import {buttonStyle, buttonClass} from "@/components/settings/Controls";
 import CellValues from "@/components/table/CellValues";
+import {useFixedHeader} from "@/components/table/useFixedHeader";
 
 // the column options beyond the elements, as the API's table tokens
 const OPTIONS: Array<[string, string]> = [
@@ -95,6 +97,9 @@ export default function DataTable({summary, settings, onChange, showTargets, def
     );
 
     const {data: table, error, loading} = useFetchedData<TableData>("table", tableSettings);
+    const boxRef = useRef<HTMLDivElement>(null);
+    const tableRef = useRef<HTMLTableElement>(null);
+    const fixedHeader = useFixedHeader(boxRef, tableRef, table);
 
     const toggleColumn = (id: string) => {
         const next = new Set(columns);
@@ -122,6 +127,64 @@ export default function DataTable({summary, settings, onChange, showTargets, def
         URL.revokeObjectURL(url);
     };
 
+    // the header row: in the table, and again in the fixed copy that stays in view while the window is
+    // scrolled into the table (the web2py page's stickyHeader clone)
+    const headerRow = (copy: boolean) =>
+        table && (
+            <tr>
+                {table.columns.map((column, index) => {
+                    const sub = column.endsWith("_min_err")
+                        ? "-err"
+                        : column.endsWith("_max_err")
+                          ? "+err"
+                          : column.endsWith("_err")
+                            ? "err"
+                            : column.endsWith("_ref")
+                              ? "reference"
+                              : null;
+                    const label = columnLabel(summary, column);
+                    return (
+                        <th
+                            key={column}
+                            scope="col"
+                            // the copy's cells take the widths the table gave the real ones
+                            style={copy ? {width: fixedHeader?.cellWidths[index]} : undefined}
+                            className={
+                                "text-center border-b-2 border-hypurple p-[5px] align-bottom font-bold" +
+                                // the first column (the star's name) is only as wide as its names
+                                (column === "star_id" ? " w-[1%] whitespace-nowrap" : "")
+                            }
+                            aria-sort={sort.column === column ? (sort.reverse ? "descending" : "ascending") : undefined}
+                        >
+                            {sub ? (
+                                <small className="text-[#555]">{sub}</small>
+                            ) : (
+                                <>
+                                    <button
+                                        type="button"
+                                        title={label.hover}
+                                        onClick={() => sortBy(column)}
+                                        aria-label={`Sort by ${label.text}`}
+                                        // the copy is hidden from assistive technology: its buttons stay out of the tab order
+                                        tabIndex={copy ? -1 : undefined}
+                                        className="font-bold text-hypurple hover:underline whitespace-nowrap"
+                                    >
+                                        {label.text}
+                                        {sort.column === column ? (sort.reverse ? " ▾" : " ▴") : ""}
+                                    </button>
+                                    {label.units && (
+                                        <>
+                                            <br />
+                                            <small className="text-[#555]">{label.units}</small>
+                                        </>
+                                    )}
+                                </>
+                            )}
+                        </th>
+                    );
+                })}
+            </tr>
+        );
     return (
         <section className="mt-6 -mx-[30px]">
             {/* the bands of the web2py page: the heading with its chevron, then the controls on light grey */}
@@ -176,66 +239,13 @@ export default function DataTable({summary, settings, onChange, showTargets, def
             {error && <div className="text-[#a94442] p-4">The table could not be loaded: {error}</div>}
             {/* the table in its box: a little room between the window edges and the first and last columns, more on
                 the right, clear of the scroll bar; a table wider than the page scrolls sideways inside the box */}
-            <div className={"overflow-x-auto pl-2.5 pr-5 transition-opacity " + (loading ? "opacity-50" : "")}>
+            <div
+                ref={boxRef}
+                className={"overflow-x-auto pl-2.5 pr-5 transition-opacity " + (loading ? "opacity-50" : "")}
+            >
                 {table && (
-                    <table className="w-full border-collapse bg-white text-sm leading-5 text-[#333]">
-                        <thead className="sticky top-0 bg-white z-10">
-                            <tr>
-                                {table.columns.map((column) => {
-                                    const sub = column.endsWith("_min_err")
-                                        ? "-err"
-                                        : column.endsWith("_max_err")
-                                          ? "+err"
-                                          : column.endsWith("_err")
-                                            ? "err"
-                                            : column.endsWith("_ref")
-                                              ? "reference"
-                                              : null;
-                                    const label = columnLabel(summary, column);
-                                    return (
-                                        <th
-                                            key={column}
-                                            scope="col"
-                                            className={
-                                                "text-center border-b-2 border-hypurple p-[5px] align-bottom font-bold" +
-                                                // the first column (the star's name) is only as wide as its names
-                                                (column === "star_id" ? " w-[1%] whitespace-nowrap" : "")
-                                            }
-                                            aria-sort={
-                                                sort.column === column
-                                                    ? sort.reverse
-                                                        ? "descending"
-                                                        : "ascending"
-                                                    : undefined
-                                            }
-                                        >
-                                            {sub ? (
-                                                <small className="text-[#555]">{sub}</small>
-                                            ) : (
-                                                <>
-                                                    <button
-                                                        type="button"
-                                                        title={label.hover}
-                                                        onClick={() => sortBy(column)}
-                                                        aria-label={`Sort by ${label.text}`}
-                                                        className="font-bold text-hypurple hover:underline whitespace-nowrap"
-                                                    >
-                                                        {label.text}
-                                                        {sort.column === column ? (sort.reverse ? " ▾" : " ▴") : ""}
-                                                    </button>
-                                                    {label.units && (
-                                                        <>
-                                                            <br />
-                                                            <small className="text-[#555]">{label.units}</small>
-                                                        </>
-                                                    )}
-                                                </>
-                                            )}
-                                        </th>
-                                    );
-                                })}
-                            </tr>
-                        </thead>
+                    <table ref={tableRef} className="w-full border-collapse bg-white text-sm leading-5 text-[#333]">
+                        <thead>{headerRow(false)}</thead>
                         <tbody>
                             {table.rows.map((row, r) => (
                                 <tr key={r} className="odd:bg-[#f9f9f9]">
@@ -275,6 +285,27 @@ export default function DataTable({summary, settings, onChange, showTargets, def
                             ))}
                         </tbody>
                     </table>
+                )}
+                {/* the header's copy, fixed at the top of the window over the box's visible width and shifted
+                    with the box's sideways scroll, so its columns sit over the table's; hidden from assistive
+                    technology, which has the table's own header */}
+                {table && fixedHeader && (
+                    <div
+                        aria-hidden="true"
+                        className="fixed top-0 z-20 overflow-hidden bg-white"
+                        style={{left: fixedHeader.left, width: fixedHeader.width}}
+                    >
+                        <table
+                            className="border-collapse bg-white text-sm leading-5 text-[#333]"
+                            style={{
+                                width: fixedHeader.tableWidth,
+                                marginLeft: fixedHeader.marginLeft,
+                                tableLayout: "fixed",
+                            }}
+                        >
+                            <thead>{headerRow(true)}</thead>
+                        </table>
+                    </div>
                 )}
             </div>
             {table?.moreRows && (
