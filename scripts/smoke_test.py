@@ -45,9 +45,11 @@ def bins_check(axis: str | None, **expected):
     return problem
 
 
-def axes_check(*axes: str):
+def axes_check(*axes: str, stars: int | None = None, named: str | None = None):
     """A check that a v2 data response carries each of these axes ("xaxis", "yaxis", "zaxis"), in its labels and
-    in every star's values. Each value also has to be a number (not None)."""
+    in every star's values. Each value also has to be a number (not None). The count is the number of values,
+    under both its names ("counts", which clients have read, and "count", which the API page documents); with
+    stars, that many; with named, one of the stars has that text in its name."""
     def problem(body: str) -> str | None:
         data = json.loads(body)
         labels, values = data.get("labels") or {}, data.get("values") or []
@@ -57,8 +59,32 @@ def axes_check(*axes: str):
         if not values:
             return "no values"
         bad = [axis for axis in axes if any(not isinstance(star.get(axis), (int, float)) for star in values)]
-        return f"values lack a number for {bad}: {values[0]}" if bad else None
+        if bad:
+            return f"values lack a number for {bad}: {values[0]}"
+        if data.get("counts") != len(values) or data.get("count") != len(values):
+            return f"counts {data.get('counts')} and count {data.get('count')} for {len(values)} values"
+        if stars is not None and len(values) != stars:
+            return f"{len(values)} stars, not {stars}"
+        if named is not None and not any(named in str(star.get("name")) for star in values):
+            return f"no star named {named!r} among {[star.get('name') for star in values[:5]]}"
+        return None
     return problem
+
+
+def hist_check(body: str) -> str | None:
+    """A check that a v2 data response in histogram mode is the histogram the API page describes: a count, the
+    x axis label, and the three arrays, with one more edge than there are bins."""
+    data = json.loads(body)
+    if not isinstance(data.get("count"), int):
+        return f"count {data.get('count')!r}"
+    if "xaxis" not in (data.get("labels") or {}):
+        return f"labels {data.get('labels')} lack xaxis"
+    bins_all, bins_hosts, edges = data.get("all_hypatia"), data.get("exo_hosts"), data.get("edges")
+    if not (isinstance(bins_all, list) and isinstance(bins_hosts, list) and isinstance(edges, list)):
+        return "all_hypatia, exo_hosts and edges are not all lists"
+    if not bins_all or len(bins_all) != len(bins_hosts) or len(edges) != len(bins_all) + 1:
+        return f"{len(bins_all)} bins for all, {len(bins_hosts)} for hosts, {len(edges)} edges"
+    return None
 
 
 def page_text(body: str) -> str:
@@ -232,7 +258,16 @@ API_CHECKS = [
     # so the y axis has to be there, and the z axis and an element-ratio denominator when asked for (issue #56)
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si", axes_check("xaxis", "yaxis")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Mg&yaxis2=Fe&zaxis1=teff", axes_check("xaxis", "yaxis", "zaxis")),
-    ("/hypatia/api/v2/data/?xaxis1=Fe&mode=hist", "json"),
+    ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si&mode=scatter", axes_check("xaxis", "yaxis")),
+    # the same parameter on two axes is two axes of data, not one (the answer once lost an axis whenever two
+    # shared a database field: [Fe/H] against [Fe/H], or [Fe/H] on x and as the colour; found 2026-12-06)
+    ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Fe", axes_check("xaxis", "yaxis")),
+    ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si&zaxis1=Fe", axes_check("xaxis", "yaxis", "zaxis")),
+    ("/hypatia/api/v2/data/?xaxis1=teff&yaxis1=teff", axes_check("xaxis", "yaxis")),
+    # a star list with star_action=only answers with those stars alone, every axis there
+    (f"/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Fe&star_action=only&star_list={urllib.request.quote(TEST_STAR)}",
+     axes_check("xaxis", "yaxis", stars=1, named="38 Vir")),
+    ("/hypatia/api/v2/data/?xaxis1=Fe&mode=hist", hist_check),
     ("/hypatia/api/stats/histogram/", "json"),
     ("/hypatia/api/planets/", "json"),
     ("/hypatia/api/metadata/solarnorms/", "json"),
