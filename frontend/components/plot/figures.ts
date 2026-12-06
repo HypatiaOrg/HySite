@@ -101,10 +101,20 @@ export function axisRange(
     return {range: inverse ? [high, low] : [low, high], type};
 }
 
+// what the web2py figures' axes get from plotly.py's default template and these figures have no template
+// for: the title 15 px from the tick labels, and a margin that grows for a title that would not fit. With
+// them the two sites draw the axes alike, 9 px apart otherwise (2026-12-06)
+const TEMPLATE_AXIS = {automargin: true, standoff: 15};
+
 // what every axis gets: the label (underscores as spaces), the font size, the gridlines toggle
 export function axisStyle(label: string | null, gridlines: boolean) {
     return {
-        title: {text: label ? label.replace(/_/g, " ") : undefined, font: {size: AXIS_FONT_SIZE}},
+        title: {
+            text: label ? label.replace(/_/g, " ") : undefined,
+            font: {size: AXIS_FONT_SIZE},
+            standoff: TEMPLATE_AXIS.standoff,
+        },
+        automargin: TEMPLATE_AXIS.automargin,
         tickfont: {size: AXIS_FONT_SIZE},
         showgrid: gridlines,
         gridcolor: "#e5e5e5",
@@ -519,10 +529,23 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
             ticks: "outside" as const,
             ticklen: 6,
             tickwidth: 1,
+            automargin: TEMPLATE_AXIS.automargin,
         };
         Object.assign(layout, {
-            xaxis: {domain: [0, large], title: {text: axes.xaxis.label}, type: xType, autorange: xAutorange, ...edge},
-            yaxis: {domain: [0, large], title: {text: axes.yaxis.label}, type: yType, autorange: yAutorange, ...edge},
+            xaxis: {
+                domain: [0, large],
+                title: {text: axes.xaxis.label, standoff: TEMPLATE_AXIS.standoff},
+                type: xType,
+                autorange: xAutorange,
+                ...edge,
+            },
+            yaxis: {
+                domain: [0, large],
+                title: {text: axes.yaxis.label, standoff: TEMPLATE_AXIS.standoff},
+                type: yType,
+                autorange: yAutorange,
+                ...edge,
+            },
             yaxis2: {domain: [small, 1], autorange: true, showgrid: gridlines},
             xaxis2: {domain: [small, 1], autorange: true, showgrid: gridlines},
         });
@@ -538,10 +561,21 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
         ticks: "outside" as const,
         ticklen: 6,
         tickwidth: 1,
+        automargin: TEMPLATE_AXIS.automargin,
     };
     Object.assign(layout, {
-        xaxis: {title: {text: axes.xaxis.label}, type: xType, autorange: xAutorange, ...edge},
-        yaxis: {title: {text: axes.yaxis.label}, type: yType, autorange: yAutorange, ...edge},
+        xaxis: {
+            title: {text: axes.xaxis.label, standoff: TEMPLATE_AXIS.standoff},
+            type: xType,
+            autorange: xAutorange,
+            ...edge,
+        },
+        yaxis: {
+            title: {text: axes.yaxis.label, standoff: TEMPLATE_AXIS.standoff},
+            type: yType,
+            autorange: yAutorange,
+            ...edge,
+        },
     });
     return {data: [trace(heatmap)], layout};
 }
