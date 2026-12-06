@@ -195,4 +195,23 @@ zaxis_log = dict(log=True, logstate=session.zaxislog) if page.get('log') else {}
         event.stopPropagation();
         refresh();
     });
+
+    // The parameter menus (dropdown.load) are wider than the room on either side of their button, and Bootstrap
+    // hangs them off the button's right edge, so the periodic table was cut off at the left of the window (issue
+    // #56). When a menu opens, it is moved right or left just enough to lie inside the window, with a small gap;
+    // the shift is undone when it closes, so a resized window gets a fresh measurement.
+    $(document).on("shown.bs.dropdown", ".btn-group", function() {
+        var menu = $(this).children(".dropdown-menu");
+        var box = menu[0].getBoundingClientRect();
+        var gap = 8;
+        var shift = 0;
+        if (box.left < gap) {
+            shift = gap - box.left;
+        } else if (box.right > window.innerWidth - gap) {
+            shift = Math.max(window.innerWidth - gap - box.right, gap - box.left);
+        }
+        menu.css("transform", shift ? "translateX(" + shift + "px)" : "");
+    }).on("hidden.bs.dropdown", ".btn-group", function() {
+        $(this).children(".dropdown-menu").css("transform", "");
+    });
 </script>
