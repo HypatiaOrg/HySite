@@ -99,12 +99,66 @@ def zero_color_check(body: str) -> str | None:
     return None
 
 
+def plotly_figure(body: str) -> tuple[list, dict]:
+    """The data and layout of the Plotly figure in a plot fragment, as objects: plotly.py writes them as the
+    second and third arguments of Plotly.newPlot(<div id>, [data], {layout}, {config})."""
+    start = body.index('Plotly.newPlot(')
+    decoder = json.JSONDecoder()
+    position = body.index('[', start)
+    data, end = decoder.raw_decode(body, position)
+    layout, _ = decoder.raw_decode(body, body.index('{', end))
+    return data, layout
+
+
+def marginal_histograms(body: str) -> str | None:
+    """The plot carries its histograms along the axes: a histogram trace on the second y axis (the top one) and
+    one on the second x axis (the side one)."""
+    data, _ = plotly_figure(body)
+    axes = {(t.get('xaxis', 'x'), t.get('yaxis', 'y')) for t in data if t.get('type') == 'histogram'}
+    if not {('x', 'y2'), ('x2', 'y')} <= axes:
+        return f'histogram traces on {sorted(axes)}, not along both axes'
+    return None
+
+
+def tick_font_size(body: str) -> str | None:
+    """The plot's axes take the 16 px tick font the template gives every plot."""
+    _, layout = plotly_figure(body)
+    sizes = {name: layout.get(name, {}).get('tickfont', {}).get('size') for name in ('xaxis', 'yaxis')}
+    if any(size != 16 for size in sizes.values()):
+        return f'tick font sizes {sizes}, not 16'
+    return None
+
+
+def gridlines(on: bool):
+    """A check that the figure's x and y axes draw gridlines, or draw none."""
+    def check(body: str) -> str | None:
+        _, layout = plotly_figure(body)
+        drawn = {name: layout.get(name, {}).get('showgrid') for name in ('xaxis', 'yaxis')}
+        if any(value is not on for value in drawn.values()):
+            return f'showgrid {drawn} where {on} was wanted'
+        return None
+    return check
+
+
 def same_axis_style(body: str) -> str | None:
     """The Density Map's data axes carry no tick length or line width of their own: they draw as the Scatter
     plot's axes, so the tick labels of the three plots lie on the same pixels (2026-12-06)."""
-    for own in ('"ticklen"', '"tickwidth"', '"linewidth"'):
-        if own in body:
-            return f'the density figure sets {own} on an axis, which moves its tick labels off the scatter plot\'s'
+    _, layout = plotly_figure(body)
+    for name in ('xaxis', 'yaxis'):
+        own = sorted({'ticklen', 'tickwidth', 'linewidth'} & set(layout.get(name, {})))
+        if own:
+            return f"the density figure's {name} sets {own}, which moves its tick labels off the scatter plot's"
+    return None
+
+
+def zero_fill(body: str) -> str | None:
+    """The map's area is filled under the bins with the colour of a bin with no stars (HyPurple's first colour),
+    a rectangle over the axes' domain, so the map fills the view beyond the bins without a border (2026-12-06)."""
+    data, layout = plotly_figure(body)
+    first = next(t for t in data if t['type'] == 'histogram2d')['colorscale'][0][1]
+    shapes = [s for s in layout.get('shapes', []) if s.get('xref') == 'x domain' and s.get('yref') == 'y domain']
+    if not shapes or shapes[0].get('fillcolor') != first or shapes[0].get('layer') != 'below':
+        return f"no rectangle under the map in the scale's first colour {first!r}: {shapes!r}"
     return None
 
 
@@ -159,14 +213,14 @@ CHECKS = [
     ("/hypatia/static/css/select2.min.css", ".select2-container"),
     ("/hypatia/default/graph.load", "plotly-graph-div"),
     # the axis labels are drawn at the size the Bokeh plots used (once shipped at 2 pixels: invisible)
-    ("/hypatia/default/graph.load", '"tickfont":{"size":16}'),
+    ("/hypatia/default/graph.load", tick_font_size),
     ("/hypatia/default/hist", "Hypatia Catalog"),
     ("/hypatia/default/graph_hist.load", "plotly-graph-div"),
     # a fresh session draws no gridlines, as its unchecked box says (a None toggle left plotly's template default,
     # gridlines on, until the box was used once: found 2026-12-06); the box on, then off again
-    ("/hypatia/default/graph_hist.load", '"showgrid":false'),
-    ("/hypatia/default/graph_hist.load", '"showgrid":true', {"gridlines": "on", "toggle_vars": "gridlines"}),
-    ("/hypatia/default/graph_hist.load", '"showgrid":false', {"toggle_vars": "gridlines"}),
+    ("/hypatia/default/graph_hist.load", gridlines(False)),
+    ("/hypatia/default/graph_hist.load", gridlines(True), {"gridlines": "on", "toggle_vars": "gridlines"}),
+    ("/hypatia/default/graph_hist.load", gridlines(False), {"toggle_vars": "gridlines"}),
     # the histogram page's bin size: a typed width, then the default rule again
     ("/hypatia/default/graph_hist.load", "plotly-graph-div", {"hist_bin_size": "0.5"}),
     ("/hypatia/default/graph_hist.load", "plotly-graph-div", {"hist_bin_size": ""}),
@@ -179,9 +233,8 @@ CHECKS = [
     # (bin sizes by keyword and by number, another colour scale, the marginal histograms off)
     ("/hypatia/default/density", "Hypatia Catalog"),
     ("/hypatia/default/graph_density.load", "plotly-graph-div"),
-    # the map's area is filled under the bins with the colour of a bin with no stars (HyPurple's first colour),
-    # so the map fills the view beyond the bins without a border (2026-12-06)
-    ("/hypatia/default/graph_density.load", '"fillcolor":"#4e11b7"'),
+    # the map fills its view (zero_fill) and its axes draw as the other plots' (same_axis_style), 2026-12-06
+    ("/hypatia/default/graph_density.load", zero_fill),
     ("/hypatia/default/graph_density.load", same_axis_style),
     ("/hypatia/default/graph_density.load", "plotly-graph-div",
      {"xhist_bin_size": "error", "yhist_bin_size": "0.05", "color_palette": "Viridis", "toggle_vars": "show_xyhist"}),
@@ -195,12 +248,12 @@ CHECKS = [
      {"xaxis1": "Fe", "xaxis2": "H", "xhist_bin_size": "", "yhist_bin_size": ""}),
     ("/hypatia/default/targets", "Hypatia Catalog"),
     ("/hypatia/default/graph_targets.load", "plotly-graph-div"),
-    # the scatter and targets plots with their histograms along the axes (the toggle on, a bin size typed; the
-    # top histogram is the trace on the second y axis), then off again
-    ("/hypatia/default/graph.load", '"yaxis":"y2"',
+    # the scatter and targets plots with their histograms along the axes (the toggle on, a bin size typed), then
+    # off again
+    ("/hypatia/default/graph.load", marginal_histograms,
      {"show_scatter_hist": "on", "xhist_bin_size": "0.1", "toggle_vars": "show_scatter_hist"}),
     ("/hypatia/default/graph.load", "plotly-graph-div", {"toggle_vars": "show_scatter_hist"}),
-    ("/hypatia/default/graph_targets.load", '"yaxis":"y2"',
+    ("/hypatia/default/graph_targets.load", marginal_histograms,
      {"show_targets_hist": "on", "toggle_vars": "show_targets_hist"}),
     ("/hypatia/default/graph_targets.load", "plotly-graph-div", {"toggle_vars": "show_targets_hist"}),
     # the histograms along a logarithmic axis use Plotly's own bins, and the page says so next to the bin size box
