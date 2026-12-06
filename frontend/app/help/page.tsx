@@ -2,7 +2,7 @@ import React from "react";
 import type {Metadata} from "next";
 import {Page, H1, H2, P, Ul, Ext, In} from "@/components/Text";
 import {aboutURL, neaURL} from "@/lib/urls";
-import {getHomeData, getSettingsSchema, getSummary} from "@/lib/api.server";
+import {getSettingsSchema, getSummary} from "@/lib/api.server";
 
 export const metadata: Metadata = {
     title: "Help | Hypatia Catalog",
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HelpPage() {
     // what the text names comes from the API, like the home page's numbers, so it cannot go stale
-    const [counts, schema, summary] = await Promise.all([getHomeData(), getSettingsSchema(), getSummary()]);
+    const [schema, summary] = await Promise.all([getSettingsSchema(), getSummary()]);
     const keywords = schema.fields.xhist_bin_size?.keywords ?? [];
     const defaultNorm = summary.solarnorms.find((norm) => norm.id === schema.defaults.solarnorm);
     const otherNorms = summary.solarnorms
@@ -203,7 +203,7 @@ export default async function HelpPage() {
             </P>
             <P>
                 The Hypatia Catalog is a multidimensional database, which utilizes all stellar abundances measurements
-                made for an element within a star by {counts.catalogs.toLocaleString("en-US")} catalogs (see details on
+                made for an element within a star by multiple catalogs (see details on
                 the <In href="/">Home page</In>). Therefore, to provide a 2-dimensional table, those measurements must
                 be collapsed or reduced. The toggle “If an element ratio is in multiple catalogs” changes the reduction
                 method to either take the median (default) or mean of all measurements of an element in a star. We note
@@ -256,6 +256,29 @@ export default async function HelpPage() {
                 we utilize it as the overall abundance precision, see{" "}
                 <Ext href="https://ui.adsabs.harvard.edu/abs/2016ApJS..226....4H">Hinkel et al. (2016)</Ext> for more
                 details.
+            </P>
+
+            {/* The words of this section are a draft written 2026-12-05 for the science team to approve or replace
+                (issue reports and feature requests on GitHub); the same words as the web2py Help page's */}
+            <H1 as="h2" id="issues">
+                REPORTING A PROBLEM OR REQUESTING A FEATURE
+            </H1>
+            <P>
+                The Hypatia Catalog website is developed in the open on{" "}
+                <Ext href="https://github.com/HypatiaOrg/HySite">GitHub</Ext>, where we keep track of the problems
+                reported and the features requested. If a page shows an error, a plot or the table looks wrong, or the
+                API does not return what its documentation says, please open a{" "}
+                <Ext href="https://github.com/HypatiaOrg/HySite/issues/new?template=bug_report.yml">bug report</Ext>.
+                If there is something you wish the site could do, such as a new parameter, plot option or download
+                format, please open a{" "}
+                <Ext href="https://github.com/HypatiaOrg/HySite/issues/new?template=feature_request.yml">
+                    feature request
+                </Ext>
+                . Each form asks for what we need to repeat the problem or weigh the request: the page or API address,
+                what you did, what you expected and what happened instead. The{" "}
+                <Ext href="https://github.com/HypatiaOrg/HySite/issues">open issues</Ext> show what has already been
+                reported, and you are welcome to add to them. Issues are public, so please do not include anything
+                private in them.
             </P>
         </Page>
     );

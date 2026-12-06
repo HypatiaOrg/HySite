@@ -86,6 +86,8 @@ NEXT_CHECKS = [
     ("/", "planet hosts"),
     # the text pages, and their web2py addresses, which nginx redirects to them on this host
     ("/help", "GETTING STARTED"),
+    # the Help page links the two GitHub issue forms (.github/ISSUE_TEMPLATE)
+    ("/help", mentions("issues/new?template=bug_report.yml", "issues/new?template=feature_request.yml")),
     ("/hypatia/default/help", "/_next/static/"),
     ("/about", "ABOUT DATA AND HYPATIA"),
     ("/about", "Henry-Draper catalog name"),
@@ -267,7 +269,7 @@ def documentation_checks(frontend: str, base_url: str) -> list[tuple]:
     norms = json.loads(fetch(base_url + "/hypatia/api/v2/solarnorm/")[1])
     help_words = (settings["fields"]["xhist_bin_size"]["keywords"]
                   + [f'{norm["author"]} ({norm["year"]})' for norm in norms if norm["year"]]
-                  + ["multiple catalogs", "Normalize the histogram"])
+                  + ["by multiple catalogs", "Normalize the histogram"])
 
     def api_examples_answer(body: str) -> str | None:
         """Every example address with a query answers with JSON; a bare endpoint address may also ask for
