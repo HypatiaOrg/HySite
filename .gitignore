@@ -49,6 +49,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+# the Python build folders above are not the Next.js frontend's source folder
+!frontend/lib/
 lib64/
 parts/
 sdist/
