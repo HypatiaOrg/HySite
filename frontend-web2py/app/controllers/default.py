@@ -221,7 +221,7 @@ def graph():
                                             has_zaxis='zaxis' in axes,
                                             do_gridlines=settings['gridlines'],
                                             bins=graph_data.get('bins'), show_hist=settings['show_scatter_hist'],
-                                            **axis_args(axes, 'xyz'))
+                                            axes=axes, **axis_args(axes, 'xyz'))
     log_bin_warnings(warnings, axis_types)
     response.view = PLOT_FRAGMENT_VIEW
     return dict(div=div, warnings=warnings, sizes=sizes, container='graph')
@@ -242,7 +242,7 @@ def graph_targets():
                                             number_of_targets=graph_data['number_of_targets'],
                                             do_gridlines=settings['gridlines'],
                                             bins=graph_data.get('bins'), show_hist=settings['show_targets_hist'],
-                                            **axis_args(axes, 'xy'))
+                                            axes=axes, **axis_args(axes, 'xy'))
     log_bin_warnings(warnings, axis_types)
     response.view = PLOT_FRAGMENT_VIEW
     return dict(div=div, warnings=warnings, sizes=sizes, container='graph_targets')
@@ -285,7 +285,7 @@ def graph_density():
                                 show_xyhist=graph_data['show_xyhist'],
                                 star_count=graph_data.get('star_count', None),
                                 planet_count=graph_data.get('planet_count', None),
-                                **axis_args(axes, 'xy'))
+                                axes=axes, **axis_args(axes, 'xy'))
     response.view = PLOT_FRAGMENT_VIEW
     return dict(div=div, warnings=warnings, sizes=sizes, container='density')
 
