@@ -159,6 +159,24 @@ function plotlyBins(bins: Bins | undefined, axisType: AxisType) {
     return {start: bins.start, end: bins.end, size: bins.size};
 }
 
+// the count axis of a histogram strip along a plot's axis: no title, a smaller tick font, a black line with the
+// ticks outside, the page's gridlines toggle, no zoom, and the margins fixed. The three plots' strips share it
+// (the Density Map's strips drew no line or ticks until 2026-12-06, the owner's report)
+export function countAxisStyle(gridlines: boolean) {
+    return {
+        title: undefined,
+        tickfont: {size: 12},
+        showgrid: gridlines,
+        gridcolor: "#e5e5e5",
+        zeroline: false,
+        showline: true,
+        linecolor: "black",
+        ticks: "outside" as const,
+        fixedrange: true,
+        automargin: false,
+    };
+}
+
 // the histograms along the x and y axes: one pair per series (x, y, color, name), over each other when there
 // are several. The points' axes keep the data area (geometry); the histograms' count axes take the strips above
 // and beside it
@@ -186,18 +204,7 @@ function addMarginalHistograms(
         traces.push(trace({type: "histogram", x: one.x, xbins, yaxis: "y2", ...common}));
         traces.push(trace({type: "histogram", y: one.y, ybins, xaxis: "x2", ...common}));
     }
-    const counts = {
-        title: undefined,
-        tickfont: {size: 12},
-        showgrid: gridlines,
-        gridcolor: "#e5e5e5",
-        zeroline: false,
-        showline: true,
-        linecolor: "black",
-        ticks: "outside" as const,
-        fixedrange: true,
-        automargin: false,
-    };
+    const counts = countAxisStyle(gridlines);
     // the points' axes drawn on all four sides (mirror), so the points and the histograms are framed apart
     Object.assign(layout, {
         barmode: "overlay",
@@ -532,16 +539,16 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
         range: plotted.range,
         mirror: true,
     });
-    // the figure's own layout over the shared one: a tinted plot area (seen in the histogram strips); under the
-    // bins, over the map's whole area, the colour of a bin with no stars, so the map fills the view without a
-    // border where the plotted range reaches beyond the bins (the owner's choice, 2026-12-06; a shape, since
-    // the plot background would colour the histogram strips too); the title; and under the colour bar's title,
+    // the figure's own layout over the shared one (the white plot area of every plot, seen in the histogram
+    // strips: their grey tint went, to match the other plots, the owner's choice, 2026-12-06); under the bins,
+    // over the map's whole area, the colour of a bin with no stars, so the map fills the view without a border
+    // where the plotted range reaches beyond the bins (the owner's choice, 2026-12-06; a shape, since the plot
+    // background would colour the histogram strips too); the title; and under the colour bar's title,
     // on a line of its own, the "Hypatia Catalog <date>" note (on the heat map it would sit on a bin; beside the
     // colour bar's title it ran into it on a Mac's wider font, 2026-12-06). The title is the scatter plot's, and
     // names the saved image (issue #56)
     const layout: Partial<Layout> = {
         ...baseLayout(geometry),
-        plot_bgcolor: "#E5ECF6",
         shapes: [
             {
                 type: "rect",
@@ -587,8 +594,8 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
             yaxis: "y",
         });
         Object.assign(heatmap, {xaxis: "x", yaxis: "y"});
-        // the heat map's axes in the strips' geometry; the histograms' count axes with the page's gridlines toggle
-        const counts = {autorange: true, showgrid: gridlines, gridcolor: "#e5e5e5", zeroline: false, automargin: false};
+        // the heat map's axes in the strips' geometry; the histograms' count axes as the other plots' strips
+        const counts = {...countAxisStyle(gridlines), autorange: true};
         Object.assign(layout, {
             xaxis: {...dataAxis(axes.xaxis.label, xr), domain: geometry.pointsX},
             yaxis: {...dataAxis(axes.yaxis.label, yr), domain: geometry.pointsY},

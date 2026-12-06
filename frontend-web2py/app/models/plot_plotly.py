@@ -226,6 +226,14 @@ def log_bin_warnings(warnings: dict, axis_types: dict) -> dict:
     return warnings
 
 
+def count_axis_style(do_gridlines: bool) -> dict:
+    """The count axis of a histogram strip along a plot's axis: no title, a smaller tick font, a black line with
+    the ticks outside, the page's gridlines toggle, no zoom, and the margins fixed. The three plots' strips share
+    it (the Density Map's strips drew no line or ticks until 2026-12-06, the owner's report)."""
+    return dict(title=None, tickfont=dict(size=12), showgrid=do_gridlines, gridcolor='#e5e5e5', zeroline=False,
+                showline=True, linecolor='black', ticks='outside', fixedrange=True, automargin=False)
+
+
 def add_marginal_histograms(fig: go.Figure, series: list[dict], bins: dict | None, x_type: str, y_type: str,
                             do_gridlines: bool, geometry: dict, opacity: float = 1.0) -> None:
     """The histograms along the x and y axes: one pair per series (x, y, color, name), over each other when
@@ -239,8 +247,7 @@ def add_marginal_histograms(fig: go.Figure, series: list[dict], bins: dict | Non
                       showlegend=False, hoverinfo='skip')
         fig.add_trace(go.Histogram(x=one['x'], xbins=x_bins, yaxis='y2', **common))
         fig.add_trace(go.Histogram(y=one['y'], ybins=y_bins, xaxis='x2', **common))
-    counts = dict(title=None, tickfont=dict(size=12), showgrid=do_gridlines, gridcolor='#e5e5e5', zeroline=False,
-                  showline=True, linecolor='black', ticks='outside', fixedrange=True, automargin=False)
+    counts = count_axis_style(do_gridlines)
     # the points' axes drawn on all four sides (mirror), so the points and the histograms are framed apart
     fig.update_layout(barmode='overlay', bargap=0,
                       xaxis=dict(domain=geometry['points_x'], mirror=True),
@@ -478,7 +485,8 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
     the two lay over each other (2026-12-06). The plotted range reaches beyond the bins, and the map's area
     is filled under the bins with the colour of a bin with no stars (zero_color, the scale's first colour; the
     histograms' colour from an older API), with no gridlines over the map: the map fills the view without a
-    border (the owner's choice, 2026-12-06). The histogram strips keep their tinted background. The colour scale starts at zero stars so that colour always means none. The title
+    border (the owner's choice, 2026-12-06). The histogram strips are white, as the other plots' (the owner's
+    choice, 2026-12-06). The colour scale starts at zero stars so that colour always means none. The title
     and the "Hypatia Catalog <date>" note are the other plots' (issue #56)."""
     # if there is no data, then return a message
     if not xaxis or not x_bins or not y_bins:
@@ -502,7 +510,7 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
                                    colorscale=color_scale, colorbar=colorbar, showscale=True,
                                    zauto=False, zmin=0))
     # the map's whole area, under the bins, in the colour of no stars (a shape over the axes' domain: the plot
-    # background would colour the histogram strips too)
+    # background would colour the histogram strips too, and they are white as the other plots')
     fig.add_shape(type='rect', xref='x domain', yref='y domain', x0=0, x1=1, y0=0, y1=1, layer='below',
                   fillcolor=zero_color or histogram_color, line=dict(width=0))
     # the data axes as every plot's axes (axis_style: the same ticks, line, fonts and fixed margins, so the tick
@@ -519,9 +527,8 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
                                    name=x_label or 'X', hovertemplate='%{y}', yaxis='y2'))
         fig.add_trace(go.Histogram(y=yaxis, ybins=ybins, marker=histogram_marker, showlegend=False,
                                    name=y_label or 'Y', hovertemplate='%{x}', xaxis='x2'))
-        # the heat map's axes framed, without gridlines; the histograms' count axes with the page's gridlines
-        # toggle
-        counts = dict(autorange=True, showgrid=do_gridlines, gridcolor='#e5e5e5', zeroline=False, automargin=False)
+        # the heat map's axes framed, without gridlines; the histograms' count axes as the other plots' strips
+        counts = dict(count_axis_style(do_gridlines), autorange=True)
         fig.update_layout(
             xaxis=dict(data_axis(x_label, x_type, x_range), domain=geometry['points_x']),
             yaxis=dict(data_axis(y_label, y_type, y_range), domain=geometry['points_y']),
@@ -530,9 +537,10 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
         )
     else:
         fig.update_layout(xaxis=data_axis(x_label, x_type, x_range), yaxis=data_axis(y_label, y_type, y_range))
-    # the figure's own layout over the shared one: a tinted plot area (seen in the histogram strips), the title,
-    # and under the colour bar's title, on a line of its own, the "Hypatia Catalog <date>" note (on the heat map
-    # it would sit on a bin; beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06)
-    return figure_html(fig, div_id='density-plot', geometry=geometry, plot_bgcolor='#E5ECF6', bargap=0.05,
+    # the figure's own layout over the shared one (the white plot area of every plot, seen in the histogram
+    # strips: their grey tint went, to match the other plots, the owner's choice, 2026-12-06), the title, and
+    # under the colour bar's title, on a line of its own, the "Hypatia Catalog <date>" note (on the heat map it
+    # would sit on a bin; beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06)
+    return figure_html(fig, div_id='density-plot', geometry=geometry, bargap=0.05,
                        showlegend=False, title=plot_title(selection_title(star_count, planet_count)),
                        annotations=[citation(y_shift=-148)])
