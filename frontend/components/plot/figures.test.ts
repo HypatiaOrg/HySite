@@ -107,4 +107,11 @@ describe("the density figure", () => {
         expect(figure.layout.height).toBe(PLOT_HEIGHT + 20);
         expect(figure.layout.margin!.b).toBe(160);
     });
+    test("drawn smaller, the colour bar keeps its distance under the plot area in pixels", () => {
+        const bar = (scale: number) =>
+            (densityFigure(data, false, scale)!.data[0] as {colorbar: {y: number}}).colorbar.y;
+        expect(bar(1)).toBeCloseTo(-0.13);
+        // half size: the plot area is 323 - 210 = 113 px tall, the bar 56.55 px under it
+        expect(bar(0.5)).toBeCloseTo(-56.55 / 113);
+    });
 });

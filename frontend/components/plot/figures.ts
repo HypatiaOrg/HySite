@@ -419,7 +419,17 @@ export function histFigure(data: HistData, normalize: boolean, inverse: boolean,
 // With the histograms, the figure is the 2 by 2 grid plotly's make_subplots made: the heat map in the
 // large bottom-left cell, the x histogram above it on the same x axis, the y histogram beside it on the
 // same y axis (column widths 0.8 and 0.2, row heights 0.2 and 0.8, 0.008 between)
-export function densityFigure(data: DensityData, gridlines: boolean): Figure | null {
+// the density map's height and margins: the colour bar, its title and the date note live in the bottom margin
+const DENSITY_HEIGHT = PLOT_HEIGHT + 20,
+    DENSITY_MARGIN = {l: PLOT_MARGIN_LEFT, r: 30, t: 50, b: 160};
+// the colour bar's top sits this far under the plot area, clear of the x axis ticks and label (0.13 of the plot
+// area's height at full size, as the web2py figure)
+const COLORBAR_GAP = 0.13 * (DENSITY_HEIGHT - DENSITY_MARGIN.t - DENSITY_MARGIN.b);
+
+// With scale, the fraction of the full size the page draws the figure at (a narrow window): Plotly places the
+// colour bar by a fraction of the plot area's height, which shrinks with the figure while the margins, the fonts
+// and the gap the bar needs do not, so the fraction is worked out for the plot area the page will have
+export function densityFigure(data: DensityData, gridlines: boolean, scale = 1): Figure | null {
     const x = data.outputs.xaxis ?? [],
         y = data.outputs.yaxis ?? [];
     if (!x.length || !data.bins) return null;
@@ -448,7 +458,7 @@ export function densityFigure(data: DensityData, gridlines: boolean): Figure | n
             x: heatmapWidth / 2,
             xanchor: "center",
             len: heatmapWidth,
-            y: -0.13,
+            y: -COLORBAR_GAP / (Math.round(DENSITY_HEIGHT * scale) - DENSITY_MARGIN.t - DENSITY_MARGIN.b),
             yanchor: "top",
             thickness: 15,
             outlinecolor: "#cccccc",
@@ -463,8 +473,8 @@ export function densityFigure(data: DensityData, gridlines: boolean): Figure | n
     // The title is the scatter plot's, and names the saved image (issue #56); as the web2py figure.
     const layout: Partial<Layout> = {
         ...baseLayout(),
-        height: PLOT_HEIGHT + 20,
-        margin: {l: PLOT_MARGIN_LEFT, r: 30, t: 50, b: 160},
+        height: DENSITY_HEIGHT,
+        margin: {...DENSITY_MARGIN},
         plot_bgcolor: "#E5ECF6",
         bargap: 0.05,
         showlegend: false,

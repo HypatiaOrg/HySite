@@ -106,13 +106,16 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
     // the histograms along the axes of the scatter and targets plots, and the site's purple, from the settings
     const showHist = isOn(settings, kind === "scatter" ? "show_scatter_hist" : "show_targets_hist");
     const purple = schema.colors?.hypatia_purple;
+    // the plot box's width against the figure's: below 1, the figure is drawn smaller (a narrow window)
+    const [plotBox, plotBoxWidth] = useElementWidth<HTMLDivElement>();
+    const scale = plotBoxWidth ? Math.min(1, plotBoxWidth / PLOT_WIDTH) : 1;
     const figure: Figure | null = useMemo(() => {
         if (!data) return null;
         if (kind === "scatter") return scatterFigure(data as ScatterData, gridlines, {showHist, purple});
         if (kind === "targets") return targetsFigure(data as TargetsData, gridlines, {showHist, purple});
-        if (kind === "density") return densityFigure(data as DensityData, gridlines);
+        if (kind === "density") return densityFigure(data as DensityData, gridlines, scale);
         return histFigure(data as HistData, isOn(settings, "normalize"), isOn(settings, "xaxisinv"), gridlines);
-    }, [kind, data, gridlines, settings, showHist, purple]);
+    }, [kind, data, gridlines, settings, showHist, purple, scale]);
     // the bins the API made, by axis, for the controls' warnings and widths (the histogram page has one set)
     const bins: AxesBins | null | undefined = useMemo(() => {
         if (!data) return null;
@@ -139,8 +142,6 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
 
     // the figure at its 750 by 625 size where the screen allows (the density map is 20 px taller: the line of its
     // date note under the colour bar), scaled down to the screen's width otherwise
-    const [plotBox, plotBoxWidth] = useElementWidth<HTMLDivElement>();
-    const scale = plotBoxWidth ? Math.min(1, plotBoxWidth / PLOT_WIDTH) : 1;
     const figureHeight = figure?.layout.height ?? PLOT_HEIGHT;
     const plotWidth = Math.round(PLOT_WIDTH * scale),
         plotHeight = Math.round(figureHeight * scale);
