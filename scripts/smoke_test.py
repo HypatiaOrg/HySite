@@ -176,6 +176,11 @@ WEB2PY_CHECKS = [
     ("/hypatia/default/graph.load", '"tickfont":{"size":16}'),
     ("/hypatia/default/hist", "Hypatia Catalog"),
     ("/hypatia/default/graph_hist.load", "plotly-graph-div"),
+    # a fresh session draws no gridlines, as its unchecked box says (a None toggle left plotly's template default,
+    # gridlines on, until the box was used once: found 2026-12-06); the box on, then off again
+    ("/hypatia/default/graph_hist.load", '"showgrid":false'),
+    ("/hypatia/default/graph_hist.load", '"showgrid":true', {"gridlines": "on", "toggle_vars": "gridlines"}),
+    ("/hypatia/default/graph_hist.load", '"showgrid":false', {"toggle_vars": "gridlines"}),
     # the histogram page's bin size: a typed width, then the default rule again
     ("/hypatia/default/graph_hist.load", "plotly-graph-div", {"hist_bin_size": "0.5"}),
     ("/hypatia/default/graph_hist.load", "plotly-graph-div", {"hist_bin_size": ""}),

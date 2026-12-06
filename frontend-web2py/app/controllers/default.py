@@ -106,6 +106,11 @@ def get_settings() -> dict[str, any]:
         session_value = session.__getattr__(graph_var)
         if graph_var == 'statistic':
             all_settings['return_median'] = session_value == 'median'
+        elif graph_var in toggle_graph_vars:
+            # a toggle the visitor has not touched is None in a fresh session, and the figures take a bool: plotly.py
+            # drops a None (showgrid=None), leaving plotly's template default, gridlines on under an unchecked "Show
+            # gridlines" box, until the box is used once (on the live site; found 2026-12-06)
+            all_settings[graph_var] = bool(session_value)
         else:
             all_settings[graph_var] = session_value
     return all_settings
