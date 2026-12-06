@@ -106,3 +106,22 @@ export function searchParamsFromSettings(schema: SettingsSchema, settings: Setti
 
 // an element id starts with a capital letter (Fe, Fe_II); a stellar or planet property does not
 export const isElement = (name: string) => /^[A-Z]/.test(name);
+
+// the bin size boxes that belong to each axis: the x boxes of the plot pages and the histogram's, or the y box
+const AXIS_BIN_BOXES: Record<string, Array<string>> = {x: ["xhist_bin_size", "hist_bin_size"], y: ["yhist_bin_size"]};
+
+// the bin size boxes to put back to the default rule (empty: the API bins by its standard-deviation rule) because
+// the changes give their axis a new parameter or denominator: a width typed or fitted for [Fe/H] means nothing for
+// Teff (the science team's request, issue #56, 2026-11-06; the web2py page's plot_settings does the same). The
+// other axis's box keeps its width.
+export function binsResetByChanges(current: Settings, changes: Record<string, string>): Record<string, string> {
+    const reset: Record<string, string> = {};
+    for (const [prefix, boxes] of Object.entries(AXIS_BIN_BOXES)) {
+        const axisChanged = [1, 2].some((part) => {
+            const name = `${prefix}axis${part}`;
+            return name in changes && changes[name] !== current[name];
+        });
+        if (axisChanged) for (const box of boxes) reset[box] = "";
+    }
+    return reset;
+}

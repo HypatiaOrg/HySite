@@ -1,6 +1,7 @@
 import {describe, expect, test} from "vitest";
 import {
     activeFilters,
+    binsResetByChanges,
     compactFilters,
     defaultSettings,
     listOf,
@@ -97,5 +98,24 @@ describe("the filters", () => {
         expect(compact.filter3_1).toBe("none");
         expect(compact.filter3_4).toBe("");
         expect(compact.filter3_inv).toBe("false");
+    });
+});
+
+describe("the bin size boxes", () => {
+    const current = {
+        xaxis1: "Fe",
+        xaxis2: "H",
+        yaxis1: "Si",
+        yaxis2: "H",
+        xhist_bin_size: "0.2",
+        yhist_bin_size: "0.3",
+    };
+    test("a changed axis parameter or denominator empties that axis's boxes; the other axis keeps its width", () => {
+        expect(binsResetByChanges(current, {xaxis1: "teff"})).toEqual({xhist_bin_size: "", hist_bin_size: ""});
+        expect(binsResetByChanges(current, {yaxis2: "Fe"})).toEqual({yhist_bin_size: ""});
+    });
+    test("the same parameter again, or another setting, resets nothing", () => {
+        expect(binsResetByChanges(current, {xaxis1: "Fe", xaxis2: "H"})).toEqual({});
+        expect(binsResetByChanges(current, {gridlines: "true"})).toEqual({});
     });
 });

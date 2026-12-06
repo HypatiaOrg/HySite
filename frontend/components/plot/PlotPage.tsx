@@ -15,6 +15,7 @@ import {
     activeFilters,
     maxFilters,
     defaultSettings,
+    binsResetByChanges,
 } from "@/lib/settings";
 import type {ScatterData, TargetsData, HistData, DensityData, AxesBins} from "@/lib/plotTypes";
 import {useFetchedData} from "@/components/plot/useFetchedData";
@@ -85,7 +86,8 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
     const change = useCallback(
         (changes: Record<string, string>) => {
             setSettings((current) => {
-                const next = {...current, ...changes};
+                // a changed axis puts its bin size boxes back to the default rule (lib/settings.ts)
+                const next = {...current, ...binsResetByChanges(current, changes), ...changes};
                 // a cleared or added filter: the filters in use are renumbered from 1
                 return Object.keys(changes).some(isFilterSetting) ? compactFilters(schema, next) : next;
             });
