@@ -83,13 +83,21 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
     JSON.stringify({ note: density.note, plot: density.plot, svgHeight: density.svgHeight }));
   if (shots) await page.screenshot({ path: `${shots}/${frontend}-density-note.png` });
 
-  // the three plots of the data, each with its histograms off and on: one data area, one set of ranges and ticks
+  // the three plots of the data, each with its histograms off and on: one data area, one set of ranges and ticks,
+  // and the tick labels on the same pixels, measured from the figure's top left (the Density Map's own tick
+  // length and frame width moved its labels 1 to 2 px, 2026-12-06)
   const view = () => page.evaluate(() => {
     const plot = document.querySelector('.js-plotly-plot, .plotly-graph-div');
     const fl = plot._fullLayout; const x = fl.xaxis, y = fl.yaxis;
+    const origin = plot.querySelector('svg.main-svg').getBoundingClientRect();
+    const labels = (selector) => [...plot.querySelectorAll(selector)].map((t) => {
+      const r = t.getBoundingClientRect();
+      return [t.textContent, Math.round(r.left - origin.left), Math.round(r.top - origin.top)];
+    });
     return { area: [Math.round(x._offset), Math.round(y._offset), Math.round(x._length), Math.round(y._length)],
              xrange: x.range.map((v) => +v.toFixed(6)), yrange: y.range.map((v) => +v.toFixed(6)),
-             xticks: (x._vals || []).map((t) => +t.x.toFixed(6)), yticks: (y._vals || []).map((t) => +t.x.toFixed(6)) };
+             xticks: (x._vals || []).map((t) => +t.x.toFixed(6)), yticks: (y._vals || []).map((t) => +t.x.toFixed(6)),
+             xlabels: labels('.xtick text'), ylabels: labels('.ytick text') };
   });
   const views = {};
   for (const kind of ['scatter', 'targets', 'density']) {
@@ -113,6 +121,12 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
     ok(`${frontend}: ${name}: the ranges and ticks are the scatter plot's`,
       JSON.stringify([one.xrange, one.yrange, one.xticks, one.yticks]) === JSON.stringify([first.xrange, first.yrange, first.xticks, first.yticks]),
       JSON.stringify([one.xrange, one.yrange]));
+    // the labels lie where the first view's lie, the histogram strip's 143 px lower when the strips are shown
+    const shifted = (labels, down) => labels.map(([text, left, top]) => [text, left, top + down]);
+    const down = (name.endsWith('on') ? 143 : 0) - (Object.keys(views)[0].endsWith('on') ? 143 : 0);
+    ok(`${frontend}: ${name}: the tick labels lie on the same pixels as the scatter plot's`,
+      JSON.stringify([one.xlabels, one.ylabels]) === JSON.stringify([shifted(first.xlabels, down), shifted(first.ylabels, down)]),
+      JSON.stringify({ x: one.xlabels.slice(0, 2), y: one.ylabels.slice(0, 2), first: [first.xlabels.slice(0, 2), first.ylabels.slice(0, 2)] }));
   }
   ok(`${frontend}: the data area is 650 by 509 px`, first.area[2] === 650 && first.area[3] === 509, JSON.stringify(first.area));
 
