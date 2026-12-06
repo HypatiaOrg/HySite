@@ -43,6 +43,22 @@ def bins_check(axis: str | None, **expected):
     return problem
 
 
+def axes_check(*axes: str):
+    """A check that a v2 data response carries each of these axes ("xaxis", "yaxis", "zaxis"), in its labels and
+    in every star's values. Each value also has to be a number (not None)."""
+    def problem(body: str) -> str | None:
+        data = json.loads(body)
+        labels, values = data.get("labels") or {}, data.get("values") or []
+        missing = [axis for axis in axes if axis not in labels]
+        if missing:
+            return f"labels {labels} lack {missing}"
+        if not values:
+            return "no values"
+        bad = [axis for axis in axes if any(not isinstance(star.get(axis), (int, float)) for star in values)]
+        return f"values lack a number for {bad}: {values[0]}" if bad else None
+    return problem
+
+
 def page_text(body: str) -> str:
     """A page's HTML as text: the entities decoded (so "&amp;" reads "&"), the comments React puts between
     adjacent pieces of text removed, and the JSON escapes of a Next.js page's data undone."""
@@ -193,7 +209,11 @@ API_CHECKS = [
     ("/hypatia/api/v2/catalog/", "json"),
     ("/hypatia/api/v2/nea/", "json"),
     (f"/hypatia/api/v2/star/?name={urllib.request.quote(TEST_STAR)}", "found"),
-    ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si", "json"),
+    # the data endpoint answers with the scatter plot's values when no mode is sent (the API page's own example),
+    # so the y axis has to be there, and the z axis and an element-ratio denominator when asked for (issue #56)
+    ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si", axes_check("xaxis", "yaxis")),
+    ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Mg&yaxis2=Fe&zaxis1=teff", axes_check("xaxis", "yaxis", "zaxis")),
+    ("/hypatia/api/v2/data/?xaxis1=Fe&mode=hist", "json"),
     ("/hypatia/api/stats/histogram/", "json"),
     ("/hypatia/api/planets/", "json"),
     ("/hypatia/api/metadata/solarnorms/", "json"),
