@@ -1,0 +1,69 @@
+name: Bug report
+description: Something on hypatiacatalog.com or in its API is wrong, broken or not as documented.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report this. The more exactly we can repeat what you saw, the faster
+        we can fix it. Please do not put passwords or private data in an issue: issues are public.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What went wrong, in your own words. An error message, copied exactly, helps a lot.
+      placeholder: The Density Map page shows "please reload" after I press Enter in the filter box...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+  - type: input
+    id: address
+    attributes:
+      label: Page or API address
+      description: Copy the address from your browser's address bar, or the full API query you sent.
+      placeholder: https://hypatiacatalog.com/hypatia/default/density
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      description: What you clicked, chose or typed, in order. Name the parameters, filters, solar normalization and star lists you used.
+      placeholder: |
+        1. Open the Scatter page
+        2. Choose teff on the x axis and Fe/H on the y axis
+        3. Type 5000 into the first filter's minimum box and press Enter
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it
+      options:
+        - A browser on a computer
+        - A browser on a phone or tablet
+        - The API (a script, a notebook, curl)
+        - A local copy of the site (docker compose)
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version, or the tool and language for an API request
+      placeholder: Firefox 145 on macOS, or Python requests 2.32
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or output
+      description: Drag a screenshot in, or paste what the API returned. For a script, the code that made the request.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: When it started, whether it happens every time, what you tried.
