@@ -1,5 +1,6 @@
 import {describe, expect, test} from "vitest";
-import {axisRange, histFigure, scatterFigure} from "@/components/plot/figures";
+import {axisRange, densityFigure, histFigure, scatterFigure, PLOT_HEIGHT} from "@/components/plot/figures";
+import type {DensityData} from "@/lib/plotTypes";
 
 describe("an axis range", () => {
     test("adds a 10 % margin each side", () => {
@@ -67,5 +68,43 @@ describe("the scatter figure", () => {
             text: "3 planets selected from 2 stars",
         });
         expect(scatterFigure({...base, outputs: {}}, false)).toBeNull();
+    });
+});
+
+describe("the density figure", () => {
+    const data: DensityData = {
+        outputs: {name: ["a", "b", "c"], xaxis: [0, 1, 2], yaxis: [1, 2, 3]},
+        labels: {xaxis: "[Fe/H]", yaxis: "[Si/H]"},
+        axes: {
+            xaxis: {label: "[Fe/H]", log: false, inverse: false},
+            yaxis: {label: "[Si/H]", log: false, inverse: false},
+        },
+        star_count: 3,
+        planet_count: null,
+        is_loggable: {},
+        bins: {
+            xaxis: {start: 0, end: 2, size: 1, mode: "std dev"},
+            yaxis: {start: 1, end: 3, size: 1, mode: "std dev"},
+        },
+        show_xyhist: false,
+        color_palette: "HyPurple",
+        color_scale: "Viridis",
+        histogram_color: "#4e11b7",
+        bin_tags: [],
+    };
+    test("carries the scatter plot's title, which names the saved image (issue #56)", () => {
+        const figure = densityFigure(data, false)!;
+        expect((figure.layout.title as {text: string}).text).toBe("3 stars selected");
+        expect((densityFigure({...data, planet_count: 2}, false)!.layout.title as {text: string}).text).toBe(
+            "2 planets selected from 3 stars",
+        );
+    });
+    test("puts the date note on a line of its own under the colour bar, in a figure 20 px taller", () => {
+        const figure = densityFigure(data, false)!;
+        const note = figure.layout.annotations![0] as {text: string; yshift: number};
+        expect(note.text).toMatch(/^Hypatia Catalog \d{4}-\d{2}-\d{2}$/);
+        expect(note.yshift).toBe(-148);
+        expect(figure.layout.height).toBe(PLOT_HEIGHT + 20);
+        expect(figure.layout.margin!.b).toBe(160);
     });
 });

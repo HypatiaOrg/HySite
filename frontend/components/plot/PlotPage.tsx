@@ -135,11 +135,13 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
 
     const forceRefresh = () => setSettings((current) => ({...current}));
 
-    // the figure at its 750 by 625 size where the screen allows, scaled down to the screen's width otherwise
+    // the figure at its 750 by 625 size where the screen allows (the density map is 20 px taller: the line of its
+    // date note under the colour bar), scaled down to the screen's width otherwise
     const [plotBox, plotBoxWidth] = useElementWidth<HTMLDivElement>();
     const scale = plotBoxWidth ? Math.min(1, plotBoxWidth / PLOT_WIDTH) : 1;
+    const figureHeight = figure?.layout.height ?? PLOT_HEIGHT;
     const plotWidth = Math.round(PLOT_WIDTH * scale),
-        plotHeight = Math.round(PLOT_HEIGHT * scale);
+        plotHeight = Math.round(figureHeight * scale);
     // no mode bar on a small figure: it would sit on the title, and its tools are for a mouse
     const plotConfig = useMemo(
         () => ({...PLOT_CONFIG, displayModeBar: scale < 0.8 ? false : ("hover" as const)}),
@@ -151,10 +153,11 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
                 ...figure.layout,
                 width: plotWidth,
                 height: plotHeight,
-                // less room for the axis titles on a small screen
-                ...(scale < 0.8 ? {margin: {l: 55, r: 20, t: 40, b: 50}} : {}),
+                // less room for the axis titles on a small screen (the density map keeps its own margins: the
+                // colour bar and the note live in its bottom one)
+                ...(scale < 0.8 && kind !== "density" ? {margin: {l: 55, r: 20, t: 40, b: 50}} : {}),
             },
-        [figure, plotWidth, plotHeight, scale],
+        [figure, plotWidth, plotHeight, scale, kind],
     );
 
     const pageTitle = {

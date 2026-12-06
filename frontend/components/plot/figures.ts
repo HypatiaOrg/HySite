@@ -188,8 +188,18 @@ export function legendRows(count: number, rows: number): Array<string> {
     return names;
 }
 
-// the "Hypatia Catalog <date>" note in the bottom left corner
-export function citation() {
+// the plot's title, "N stars selected" (or planets from stars); it is also the file name Plotly gives the saved
+// image, which is why the density map needs one too (issue #56)
+export function selectionTitle(starCount: number | null, planetCount: number | null) {
+    if (planetCount !== null && planetCount !== undefined)
+        return `${planetCount} planets selected from ${starCount} stars`;
+    return `${starCount} stars selected`;
+}
+
+// the "Hypatia Catalog <date>" note in the bottom left corner: yshift pixels above the bottom of the plot
+// area, or below it when negative (the density map puts it under its colour bar, since every part of its
+// plot area is a coloured bin)
+export function citation(yshift = 10) {
     const date = new Date().toISOString().slice(0, 10);
     return {
         text: "Hypatia Catalog " + date,
@@ -200,7 +210,7 @@ export function citation() {
         xanchor: "left" as const,
         yanchor: "bottom" as const,
         xshift: 10,
-        yshift: 10,
+        yshift,
         showarrow: false,
         opacity: 0.5,
     };
@@ -279,16 +289,12 @@ export function scatterFigure(data: ScatterData, gridlines: boolean, options: Fi
     });
     const xr = axisRange(x, axes.xaxis.log, axes.xaxis.inverse),
         yr = axisRange(y, axes.yaxis.log, axes.yaxis.inverse);
-    const title =
-        data.planet_count !== null && data.planet_count !== undefined
-            ? `${data.planet_count} planets selected from ${data.star_count} stars`
-            : `${data.star_count} stars selected`;
     const layout: Partial<Layout> = {
         ...baseLayout(),
         hovermode: false,
         xaxis: {range: xr.range, type: xr.type, ...axisStyle(labels.x, gridlines)},
         yaxis: {range: yr.range, type: yr.type, ...axisStyle(labels.y, gridlines)},
-        title: plotTitle(title),
+        title: plotTitle(selectionTitle(data.star_count, data.planet_count)),
         annotations: [citation()],
     };
     const traces = [points];
@@ -450,14 +456,20 @@ export function densityFigure(data: DensityData, gridlines: boolean): Figure | n
         },
         showscale: true,
     };
-    // the figure's own layout over the shared one: a tinted plot area, room under the x axis for the colour bar
-    // and its title
+    // the figure's own layout over the shared one: a tinted plot area, room under the x axis for the colour bar,
+    // its title and, on a line of its own under those, the "Hypatia Catalog <date>" note (on the heat map it
+    // would sit on a bin; beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06). The
+    // note's line adds 20 px to the bottom margin and to the figure's height alike, so the map keeps its size.
+    // The title is the scatter plot's, and names the saved image (issue #56); as the web2py figure.
     const layout: Partial<Layout> = {
         ...baseLayout(),
-        margin: {l: PLOT_MARGIN_LEFT, r: 30, t: 50, b: 140},
+        height: PLOT_HEIGHT + 20,
+        margin: {l: PLOT_MARGIN_LEFT, r: 30, t: 50, b: 160},
         plot_bgcolor: "#E5ECF6",
         bargap: 0.05,
         showlegend: false,
+        title: plotTitle(selectionTitle(data.star_count, data.planet_count)),
+        annotations: [citation(-148)],
     };
     if (data.show_xyhist) {
         const gap = 0.008,
