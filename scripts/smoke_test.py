@@ -192,7 +192,7 @@ def documentation_checks(base_url: str) -> list[tuple]:
     norms = json.loads(fetch(base_url + "/hypatia/api/v2/solarnorm/")[1])
     help_words = (settings["fields"]["xhist_bin_size"]["keywords"]
                   + [f'{norm["author"]} ({norm["year"]})' for norm in norms if norm["year"]]
-                  + ["multiple catalogs", "Normalize the histogram"])
+                  + ["by multiple catalogs", "Normalize the histogram"])
 
     def api_examples_answer(body: str) -> str | None:
         """Every example address with a query answers with JSON; a bare endpoint address may also ask for
