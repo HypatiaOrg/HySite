@@ -76,7 +76,10 @@
     $(".btn-pt").click(function() {
         toggle(this);
     })
-    function pick(id,value) {
+    // do_refresh false sets the menu up without reloading the plot: the two calls below run while the page is still
+    // being parsed, before the page's refresh() exists, and until 2026-12-05 they threw "refresh is not defined" on
+    // every page load (six errors, one per menu), which only a browser console showed
+    function pick(id,value,property,do_refresh) {
         if(id=="pt")
         {
             $("#"+id+"-"+value).toggleClass("btn-success");
@@ -99,7 +102,9 @@
             }
             update_notices();
         }
-        refresh();
+        if(do_refresh !== false) {
+            refresh();
+        }
     }
     // the notices about Disk and Spectral Type (notice.html) show while any axis or filter uses them
     // (the hidden inputs of every menu on the page), and clear when none does
@@ -108,6 +113,6 @@
         $("#diskalert").toggle(chosen.indexOf("disk") >= 0);
         $("#specalert").toggle(chosen.indexOf("sptype") >= 0);
     }
-    pick("{{=request.vars.id}}1","{{=request.vars.value1.replace('_', ' ')}}");
-    pick("{{=request.vars.id}}2","{{=request.vars.value2.replace('_', ' ')}}");
+    pick("{{=request.vars.id}}1","{{=request.vars.value1.replace('_', ' ')}}",false,false);
+    pick("{{=request.vars.id}}2","{{=request.vars.value2.replace('_', ' ')}}",false,false);
 </script>
