@@ -123,14 +123,23 @@ class Data(View):
                 'edges': edges.tolist(),
             })
         else:
+            # Each value is the star's name (and NEA name, when asked for) and one entry per axis, read from the
+            # field the axis asked for (from_v2). Renaming the fields to the axes (to_v2) lost an axis whenever
+            # two axes shared a field, [Fe/H] on both x and y, or on x and the colour: one field cannot carry
+            # two names, so the answer had one axis of data (found 2026-12-06).
+            values = []
+            for db_return in graph_data:
+                value = {key: item for key, item in db_return.items() if key not in to_v2}
+                value.update({axis: db_return[field] for axis, field in from_v2.items() if field in db_return})
+                values.append(value)
             return JsonResponse({
+                # "counts", as clients have read it, and "count", as the API page documents it and the histogram
+                # answer names it
                 'counts': len(graph_data),
+                'count': len(graph_data),
                 'labels': labels,
                 'solarnorm': get_norm_data(graph_settings['solarnorm_id']),
-                'values': [
-                    {to_v2[key] if key in to_v2.keys() else key: value for key, value in db_return.items()}
-                    for db_return in graph_data
-                ],
+                'values': values,
             })
 
 
