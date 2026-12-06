@@ -171,9 +171,12 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
                 plot on a narrow window */}
             <div className="flex flex-wrap gap-x-5 gap-y-6">
                 <div ref={plotBox} style={{width: PLOT_WIDTH, maxWidth: "100%"}}>
+                    {/* mb-5: the 20 px under the plot that the web2py page has (plot_page.html); without it the
+                        controls form, which starts 5 px up, lay over the x axis label on the histogram page
+                        (2026-12-06) */}
                     <div
                         className={
-                            "relative flex items-center justify-center bg-[#dddddd] text-xl font-bold transition-opacity " +
+                            "relative mb-5 flex items-center justify-center bg-[#dddddd] text-xl font-bold transition-opacity " +
                             (loading ? "opacity-50" : "")
                         }
                         style={{height: plotHeight}}
