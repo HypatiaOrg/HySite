@@ -58,6 +58,12 @@ BIN_SIZE_CUT = 'Showing 1 bin, the plotted range'
 # the range of the bins: the whole data, a number of standard deviations about the mean, or a manual range
 RANGE_MODES = ['full data', 'std dev', 'manual']
 DEFAULT_SIGMA = 4.0
+# the plotted range of an axis of the Scatter, Target Lists and Density Map plots: the data's lowest and highest
+# value, padded by this fraction of their difference on each side. One rule for the three plots, from every star of
+# the selection, so the three show the same view of the data and can be laid over each other (the owner's choice,
+# 2026-12-06, answering question 2 of the issue #56 reply; the Scatter plot had padded by this fraction since the
+# Bokeh plots)
+AXIS_RANGE_MARGIN = 0.1
 # the histogram page's series: a key, its legend label and its colour
 HISTOGRAM_SERIES = [('all', 'All Hypatia', 'maroon'), ('exo_hosts', 'Exo-Hosts', 'orange')]
 
