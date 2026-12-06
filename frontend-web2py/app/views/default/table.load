@@ -1,18 +1,18 @@
 <div class="table-box" style="width:100%;padding-left:10px;padding-right:20px;overflow-x:auto">{{# a little room between the window edges and the first and last columns, more on the right, clear of the scroll bar. A table wider than the page (many columns, the errors on) scrolls sideways inside this box instead of running off the page and under the scroll bar }}
-	{{# as wide as its columns need and centred (Bootstrap's .table would fill the page, leaving wide empty columns when }}
-	{{# the References are on: issue #56); a table wider than the box scrolls in it }}
-	<table id="stars" class="table table-condensed table-striped stickyHeader" style="border-collapse: collapse;background:white;width:auto;margin-left:auto;margin-right:auto">
+	{{# the table fills the page, as the live site's and the Next.js site's do (the owner's choice, 2026-12-06, after a }}
+	{{# content-sized, centred table of 2026-12-05 left most of a wide window empty); a table wider than the box scrolls }}
+	{{# in it. The spare width goes to the value columns: the name column is 1% wide (as narrow as its names, which stay }}
+	{{# on one line) and a reference column keeps its 260 px, so the References no longer spread the table (issue #56) }}
+	<table id="stars" class="table table-condensed table-striped stickyHeader" style="border-collapse: collapse;background:white">
 		<thead>
 			<tr>
-				{{# the first column (the star's name) stays on one line; a value column is at least 80 px, about the share each had }}
-				{{# when the table filled the page, so the numbers keep their spacing; a reference column is 260 px and its cells }}
+				{{# a value column takes its share of the page, as on the live site; a reference column is 260 px and its cells }}
 				{{# wrap (both width and min-width: a preferred width alone is squeezed to single words once the columns overflow }}
-				{{# the page, a minimum alone lets the column grow to its longest entry, unwrapped, when they do). }}
-				{{# A percentage width on a column, the old trick for a narrow name column, would stretch a content-sized table }}
+				{{# the page, a minimum alone lets the column grow to its longest entry, unwrapped, when they do) }}
 				{{for column_index, cell in enumerate(columns):}}
 					{{# a reference column's cells wrap (a star measured by several catalogs lists them all), so one long list no }}
 					{{# longer widens every row of the column: issue #56 }}
-					<th style="text-align:center;border-bottom:2px solid {{=HYPATIA_PURPLE}}{{if column_index == 0:}};white-space:nowrap{{elif cell.endswith("_ref"):}};width:260px;min-width:260px{{else:}};min-width:80px{{pass}}">
+					<th style="text-align:center;border-bottom:2px solid {{=HYPATIA_PURPLE}}{{if column_index == 0:}};width:1%;white-space:nowrap{{elif cell.endswith("_ref"):}};width:260px;min-width:260px{{pass}}">
 						{{if cell.endswith("_err"):}}
 							<small style="color:#555">err</small>
 						{{elif cell.endswith("_ref"):}}
@@ -36,7 +36,7 @@
 			{{for row in table:}}
 				<tr>
 					{{for column_index, (cell, col_name) in enumerate(zip(row, columns)):}}
-						<td style="text-align:center{{if column_index == 0:}};white-space:nowrap{{pass}}">{{# every value centred under its heading, the error and reference columns too; the cell padding (the spacing between columns) is Bootstrap's as before }}
+						<td style="text-align:center{{if column_index == 0:}};width:1%;white-space:nowrap{{pass}}">{{# every value centred under its heading, the error and reference columns too; the cell padding (the spacing between columns) is Bootstrap's as before }}
 							{{if not isinstance(cell, list):}}
                         		{{cell = [cell]}}
                     		{{pass}}
