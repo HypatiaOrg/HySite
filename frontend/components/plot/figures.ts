@@ -520,24 +520,17 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
         zauto: false,
         zmin: 0,
     };
-    // the data axes framed, with the API's range (not Plotly's, which would be the bins' edges), the title 15 px
-    // off the tick labels and the margins fixed, as every plot's axes
-    const dataAxis = (label: string, plotted: {range: [number, number]; type: AxisType}, frame: object) => ({
-        title: {text: label, font: {size: AXIS_FONT_SIZE}, standoff: 15},
-        automargin: false,
-        tickfont: {size: AXIS_FONT_SIZE},
+    // the data axes as every plot's axes (axisStyle: the same ticks, line, fonts and fixed margins, so the tick
+    // labels of the three plots lie on the same pixels; the map's own tick length and 2 px frame moved them by 1
+    // to 2 px, 2026-12-06), framed on all four sides, without gridlines (none over the map, the owner's choice,
+    // 2026-12-06), with the API's range (not Plotly's, which would be the bins' edges; reversed by the API when
+    // inverted)
+    const dataAxis = (label: string, plotted: {range: [number, number]; type: AxisType}) => ({
+        ...axisStyle(label, false),
         type: plotted.type,
         autorange: false,
         range: plotted.range,
-        zeroline: false,
-        showline: true,
-        linecolor: "black",
         mirror: true,
-        ticks: "outside" as const,
-        ticklen: 6,
-        tickwidth: 1,
-        gridwidth: 1,
-        ...frame,
     });
     // the figure's own layout over the shared one: a tinted plot area (seen in the histogram strips); under the
     // bins, over the map's whole area, the colour of a bin with no stars, so the map fills the view without a
@@ -594,22 +587,19 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
             yaxis: "y",
         });
         Object.assign(heatmap, {xaxis: "x", yaxis: "y"});
-        // the heat map's axes framed, without gridlines (none over the map, the owner's choice, 2026-12-06); the
-        // histograms' count axes with the page's gridlines toggle
-        const frame = {showgrid: false, linewidth: 1};
+        // the heat map's axes in the strips' geometry; the histograms' count axes with the page's gridlines toggle
         const counts = {autorange: true, showgrid: gridlines, gridcolor: "#e5e5e5", zeroline: false, automargin: false};
         Object.assign(layout, {
-            xaxis: {...dataAxis(axes.xaxis.label, xr, frame), domain: geometry.pointsX},
-            yaxis: {...dataAxis(axes.yaxis.label, yr, frame), domain: geometry.pointsY},
+            xaxis: {...dataAxis(axes.xaxis.label, xr), domain: geometry.pointsX},
+            yaxis: {...dataAxis(axes.yaxis.label, yr), domain: geometry.pointsY},
             yaxis2: {...counts, domain: geometry.histY, anchor: "x"},
             xaxis2: {...counts, domain: geometry.histX, anchor: "y"},
         });
         return {data: [top, side, trace(heatmap)], layout};
     }
-    const frame = {showgrid: false, linewidth: 2};
     Object.assign(layout, {
-        xaxis: dataAxis(axes.xaxis.label, xr, frame),
-        yaxis: dataAxis(axes.yaxis.label, yr, frame),
+        xaxis: dataAxis(axes.xaxis.label, xr),
+        yaxis: dataAxis(axes.yaxis.label, yr),
     });
     return {data: [trace(heatmap)], layout};
 }
