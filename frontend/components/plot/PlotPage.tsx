@@ -29,6 +29,7 @@ import {
     PLOT_WIDTH,
     PLOT_HEIGHT,
     PLOT_CONFIG,
+    figureGeometry,
 } from "@/components/plot/figures";
 import PlotlyFigure from "@/components/plot/PlotlyFigure";
 import PlotControls from "@/components/plot/PlotControls";
@@ -106,9 +107,14 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
     // the histograms along the axes of the scatter and targets plots, and the site's purple, from the settings
     const showHist = isOn(settings, kind === "scatter" ? "show_scatter_hist" : "show_targets_hist");
     const purple = schema.colors?.hypatia_purple;
-    // the plot box's width against the figure's: below 1, the figure is drawn smaller (a narrow window)
+    // the plot box's width against the figure's: below 1, the figure is drawn smaller (a narrow window). The
+    // figure's width is known once it is made; the density map's colour bar needs the scale before, so the
+    // width it is measured against is the one of its own geometry (figures.ts)
     const [plotBox, plotBoxWidth] = useElementWidth<HTMLDivElement>();
-    const scale = plotBoxWidth ? Math.min(1, plotBoxWidth / PLOT_WIDTH) : 1;
+    const figureWidthFor = (showHist: boolean) => figureGeometry(showHist).width;
+    const scale = plotBoxWidth
+        ? Math.min(1, plotBoxWidth / figureWidthFor(kind === "density" ? isOn(settings, "show_xyhist") : showHist))
+        : 1;
     const figure: Figure | null = useMemo(() => {
         if (!data) return null;
         if (kind === "scatter") return scatterFigure(data as ScatterData, gridlines, {showHist, purple});
@@ -140,10 +146,12 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
 
     const forceRefresh = () => setSettings((current) => ({...current}));
 
-    // the figure at its 750 by 625 size where the screen allows (the density map is 20 px taller: the line of its
-    // date note under the colour bar), scaled down to the screen's width otherwise
-    const figureHeight = figure?.layout.height ?? PLOT_HEIGHT;
-    const plotWidth = Math.round(PLOT_WIDTH * scale),
+    // the figure at its own size where the screen allows (750 by 625 plain; wider and taller with the histograms
+    // along the axes, the colour bar or the legend around the one data area: figures.ts figureGeometry), scaled
+    // down to the screen's width otherwise
+    const figureWidth = figure?.layout.width ?? PLOT_WIDTH,
+        figureHeight = figure?.layout.height ?? PLOT_HEIGHT;
+    const plotWidth = Math.round(figureWidth * scale),
         plotHeight = Math.round(figureHeight * scale);
     // no mode bar on a small figure: it would sit on the title, and its tools are for a mouse
     const plotConfig = useMemo(
@@ -156,9 +164,9 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
                 ...figure.layout,
                 width: plotWidth,
                 height: plotHeight,
-                // less room for the axis titles on a small screen (the density map keeps its own margins: the
-                // colour bar and the note live in its bottom one)
-                ...(scale < 0.8 && kind !== "density" ? {margin: {l: 55, r: 20, t: 40, b: 50}} : {}),
+                // less room for the axis titles on a small screen, on the histogram page alone: the other
+                // figures' margins hold the colour bar, the legend or the note, and keep the data area in place
+                ...(scale < 0.8 && kind === "hist" ? {margin: {l: 55, r: 20, t: 40, b: 50}} : {}),
             },
         [figure, plotWidth, plotHeight, scale, kind],
     );
@@ -176,7 +184,7 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
             {/* the plot at the left, the form beside it 20 pixels on, as the web2py page; the form drops under the
                 plot on a narrow window */}
             <div className="flex flex-wrap gap-x-5 gap-y-6">
-                <div ref={plotBox} style={{width: PLOT_WIDTH, maxWidth: "100%"}}>
+                <div ref={plotBox} style={{width: figureWidth, maxWidth: "100%"}}>
                     {/* mb-5: the 20 px under the plot that the web2py page has (plot_page.html); without it the
                         controls form, which starts 5 px up, lay over the x axis label on the histogram page
                         (2026-12-06) */}

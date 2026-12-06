@@ -1,7 +1,7 @@
 // The figures, as Plotly data and layout, from what the API returns. The API decided the data, the
-// target layers, the histogram series and the axes; this only draws, as models/plot_plotly.py did.
+// target layers, the histogram series and the axes with their ranges; this only draws, as models/plot_plotly.py.
 import type {Config, Data, Layout} from "plotly.js";
-import type {ScatterData, TargetsData, HistData, DensityData, AxesBins, Bins} from "@/lib/plotTypes";
+import type {ScatterData, TargetsData, HistData, DensityData, AxesBins, Bins, AxisInfo} from "@/lib/plotTypes";
 
 // the site's purple (the API's settings carry it too: colors.hypatia_purple)
 export const HYPATIA_PURPLE = "#4e11b7";
@@ -9,7 +9,23 @@ export const PLOT_WIDTH = 750;
 export const PLOT_HEIGHT = 625;
 export const PLOT_MARGIN_LEFT = 70; // the y axis line is here; the controls under the plot start at the same edge
 const AXIS_FONT_SIZE = 16; // pixels: the 12pt of the Bokeh plots
-const MARGIN = 0.1; // of the data range, on each side
+// The data area of the Scatter, Target Lists and Density Map plots: one size and one place in the figure for
+// all three, whatever is drawn around it (the histograms along the axes, the colour bar, the legend), so the
+// three plots show the same view of the data and can be laid over each other (the owner's choice, 2026-12-06,
+// answering question 1 of the issue #56 reply; the API decides the axis ranges by one rule for the same reason).
+// The area is what the Scatter plot had in its 750 by 625 figure: 650 by 509 px, the y axis line at x = 70 and
+// the top of the area 50 px down. The figure grows around it: a histogram strip of HISTOGRAM_STRIP px above and
+// beside it, HISTOGRAM_GAP px off, and below it a colour bar or legend rows in the bottom margin. The same
+// numbers as the web2py figures' (models/plot_plotly.py), so the two sites draw alike
+export const DATA_WIDTH = PLOT_WIDTH - PLOT_MARGIN_LEFT - 30;
+export const DATA_HEIGHT = 509;
+const MARGIN_TOP = 50,
+    MARGIN_RIGHT = 30,
+    MARGIN_BOTTOM = 66; // the bottom one holds the tick labels and the axis title
+const HISTOGRAM_STRIP = 130,
+    HISTOGRAM_GAP = 13;
+const LEGEND_ROW = 22; // px: one row of the Target Lists legend under the plot
+const LEGEND_PER_ROW = 5; // entries in a row of that legend
 // the toolbar: Plotly's "Zoom" is the drag-a-rectangle zoom, which the Bokeh toolbar called "Box Zoom", and visitors
 // looked for that name (issue #35); no "Share chart" button, which uploads the figure to Plotly's web service
 export const PLOT_CONFIG: Partial<Config> = {
@@ -18,12 +34,7 @@ export const PLOT_CONFIG: Partial<Config> = {
     modeBarButtonsToRemove: ["sendDataToCloud"],
     showSendToCloud: false,
 };
-// the histograms along the axes of the scatter and targets plots: the points keep the lower left of the figure,
-// the histograms take a strip above and beside them, on the same x and y axes
-const POINTS_DOMAIN: [number, number] = [0, 0.78];
-const HISTOGRAM_DOMAIN: [number, number] = [0.8, 1];
 const HISTOGRAM_OPACITY = 0.5; // the targets' histograms, one per list, drawn over each other
-const LEGEND_ROW_HEIGHT = 0.036; // of the figure's height: one tight legend row
 export type AxisType = "linear" | "log";
 export type AxisTypes = {xaxis: AxisType; yaxis: AxisType};
 // the Bokeh marker names of the catalog summary's target metadata, as Plotly symbols
@@ -57,64 +68,68 @@ export type Figure = {
 // is the one cast
 const trace = (spec: Record<string, unknown>): Data => spec as unknown as Data;
 
-// the range and type of an axis: the data with a margin on each side; a log axis starts at the smallest
-// positive value (its range in powers of ten, as Plotly wants it) and is linear when no value is positive
-export function axisRange(
-    values: Array<number>,
-    doLog = false,
-    inverse = false,
-    lowMargin = MARGIN,
-    highMargin = MARGIN,
-): {range: [number, number]; type: "linear" | "log"} {
-    let vMin = Infinity,
-        vMax = -Infinity;
-    for (const value of values) {
-        if (value < vMin) vMin = value;
-        if (value > vMax) vMax = value;
-    }
-    if (!Number.isFinite(vMin)) {
-        vMin = 0;
-        vMax = 0;
-    }
-    if (vMin === vMax) {
-        vMin -= 1;
-        vMax += 1;
-    }
-    const diff = vMax - vMin;
-    let low = vMin - lowMargin * diff,
-        high = vMax + highMargin * diff;
-    let type: "linear" | "log" = "linear";
-    if (doLog) {
-        let minPositive = Infinity,
-            maxPositive = -Infinity;
-        for (const value of values)
-            if (value > 0) {
-                if (value < minPositive) minPositive = value;
-                if (value > maxPositive) maxPositive = value;
-            }
-        if (Number.isFinite(minPositive)) {
-            low = Math.log10(minPositive);
-            high = Math.log10(Math.max(high, maxPositive));
-            type = "log";
-        }
-    }
-    return {range: inverse ? [high, low] : [low, high], type};
+// the figure's width, height and margins around the fixed data area, and the paper domains of the data axes and
+// of the histograms' count axes: with showHist the plot grows by a strip and a gap above and beside the data
+// area; bottomExtra is room under the x axis title (the Density Map's colour bar, the Target Lists legend).
+// Every figure of the three plots is laid out by this, so their data areas coincide
+export type Geometry = {
+    width: number;
+    height: number;
+    margin: {l: number; r: number; t: number; b: number};
+    extent: [number, number];
+    pointsX: [number, number];
+    pointsY: [number, number];
+    histX: [number, number];
+    histY: [number, number];
+};
+export function figureGeometry(showHist: boolean, bottomExtra = 0): Geometry {
+    const grow = showHist ? HISTOGRAM_GAP + HISTOGRAM_STRIP : 0;
+    const extentW = DATA_WIDTH + grow,
+        extentH = DATA_HEIGHT + grow;
+    const margin = {l: PLOT_MARGIN_LEFT, r: MARGIN_RIGHT, t: MARGIN_TOP, b: MARGIN_BOTTOM + bottomExtra};
+    return {
+        width: PLOT_MARGIN_LEFT + extentW + MARGIN_RIGHT,
+        height: MARGIN_TOP + extentH + margin.b,
+        margin,
+        extent: [extentW, extentH],
+        pointsX: [0, DATA_WIDTH / extentW],
+        pointsY: [0, DATA_HEIGHT / extentH],
+        histX: [(DATA_WIDTH + HISTOGRAM_GAP) / extentW, 1],
+        histY: [(DATA_HEIGHT + HISTOGRAM_GAP) / extentH, 1],
+    };
 }
 
-// what the web2py figures' axes get from plotly.py's default template and these figures have no template
-// for: the title 15 px from the tick labels, and a margin that grows for a title that would not fit. With
-// them the two sites draw the axes alike, 9 px apart otherwise (2026-12-06)
-const TEMPLATE_AXIS = {automargin: true, standoff: 15};
+// the range and type of a data axis as the API decided them (api.web2py.plots.axis_range: "range" and "type"
+// in the axes it returns). An older API answer without them gets the values' own span, so the plot still draws
+export function plottedAxis(
+    axis: AxisInfo | undefined,
+    values: Array<number>,
+): {range: [number, number]; type: AxisType} {
+    if (axis?.range && axis.type) return {range: [axis.range[0], axis.range[1]], type: axis.type};
+    let low = Infinity,
+        high = -Infinity;
+    for (const value of values) {
+        if (value < low) low = value;
+        if (value > high) high = value;
+    }
+    if (!Number.isFinite(low)) {
+        low = 0;
+        high = 0;
+    }
+    return {range: [low, high], type: "linear"};
+}
 
-// what every axis gets: the label (underscores as spaces), the font size, the gridlines toggle
+// what every axis gets: the label (underscores as spaces), the font size, the gridlines toggle, the title 15 px
+// from the tick labels (what plotly.py's template gives the web2py figures). The margins are fixed (no
+// automargin): the data area must not move for a wide tick label, so the three plots coincide
 export function axisStyle(label: string | null, gridlines: boolean) {
     return {
         title: {
             text: label ? label.replace(/_/g, " ") : undefined,
             font: {size: AXIS_FONT_SIZE},
-            standoff: TEMPLATE_AXIS.standoff,
+            standoff: 15,
         },
-        automargin: TEMPLATE_AXIS.automargin,
+        automargin: false,
         tickfont: {size: AXIS_FONT_SIZE},
         showgrid: gridlines,
         gridcolor: "#e5e5e5",
@@ -138,7 +153,8 @@ function plotlyBins(bins: Bins | undefined, axisType: AxisType) {
 }
 
 // the histograms along the x and y axes: one pair per series (x, y, color, name), over each other when there
-// are several. The points' axes shrink to POINTS_DOMAIN; the histograms' count axes take the rest
+// are several. The points' axes keep the data area (geometry); the histograms' count axes take the strips above
+// and beside it
 function addMarginalHistograms(
     traces: Array<Data>,
     layout: Partial<Layout>,
@@ -146,6 +162,7 @@ function addMarginalHistograms(
     bins: AxesBins | null | undefined,
     axisTypes: AxisTypes,
     gridlines: boolean,
+    geometry: Geometry,
     opacity = 1.0,
 ) {
     const xbins = plotlyBins(bins?.xaxis, axisTypes.xaxis),
@@ -172,30 +189,38 @@ function addMarginalHistograms(
         linecolor: "black",
         ticks: "outside" as const,
         fixedrange: true,
+        automargin: false,
     };
     // the points' axes drawn on all four sides (mirror), so the points and the histograms are framed apart
     Object.assign(layout, {
         barmode: "overlay",
         bargap: 0,
-        xaxis: {...layout.xaxis, domain: POINTS_DOMAIN, mirror: true},
-        yaxis: {...layout.yaxis, domain: POINTS_DOMAIN, mirror: true},
-        yaxis2: {domain: HISTOGRAM_DOMAIN, anchor: "x", ...counts},
-        xaxis2: {domain: HISTOGRAM_DOMAIN, anchor: "y", ...counts},
+        xaxis: {...layout.xaxis, domain: geometry.pointsX, mirror: true},
+        yaxis: {...layout.yaxis, domain: geometry.pointsY, mirror: true},
+        yaxis2: {domain: geometry.histY, anchor: "x", ...counts},
+        xaxis2: {domain: geometry.histX, anchor: "y", ...counts},
     });
 }
 
-// which legend ("legend", "legend2", ...; the bottom row first) each of count entries goes to, dealt out evenly
-// from the top row down (the top rows take the odd one out)
-export function legendRows(count: number, rows: number): Array<string> {
-    const base = Math.floor(count / rows),
-        extra = count % rows;
-    const names: Array<string> = [];
-    for (let row = 0; row < rows; row++) {
-        const size = base + (row < extra ? 1 : 0);
-        const name = rows - row === 1 ? "legend" : `legend${rows - row}`;
-        for (let i = 0; i < size; i++) names.push(name);
-    }
-    return names;
+// the Target Lists legend as rows under the x axis title, LEGEND_PER_ROW entries to a row, and the room (px) the
+// rows take in the bottom margin. Until 2026-12-06 the legend lay inside the data area, over an extra margin of
+// the y range; the three plots now share one range, so the legend left the area
+export function legendUnderPlot(count: number, geometry: Geometry): {legend: Record<string, unknown>; room: number} {
+    const rows = Math.ceil(count / LEGEND_PER_ROW);
+    const [extentW, extentH] = geometry.extent;
+    const legend = {
+        orientation: "h",
+        x: 0,
+        xanchor: "left",
+        y: -(MARGIN_BOTTOM + 4) / extentH,
+        yanchor: "top",
+        entrywidth: extentW / LEGEND_PER_ROW - 4,
+        entrywidthmode: "pixels",
+        font: {size: 12},
+        itemclick: "toggle",
+        itemdoubleclick: "toggleothers",
+    };
+    return {legend, room: rows * LEGEND_ROW + 6};
 }
 
 // the plot's title, "N stars selected" (or planets from stars); it is also the file name Plotly gives the saved
@@ -226,19 +251,24 @@ export function citation(yshift = 10) {
     };
 }
 
-const baseLayout = (): Partial<Layout> => ({
-    width: PLOT_WIDTH,
-    height: PLOT_HEIGHT,
+// the size and margins of a geometry (the histogram page's figure has the plain 750 by 625 one), the white
+// background. autoexpand off: Plotly would push the data area in to make room for a legend or a colour bar
+// outside it, and the area has to stay where the geometry put it; the geometry makes that room itself
+const baseLayout = (geometry: Geometry = figureGeometry(false)): Partial<Layout> => ({
+    width: geometry.width,
+    height: geometry.height,
     paper_bgcolor: "white",
     plot_bgcolor: "white",
-    margin: {l: PLOT_MARGIN_LEFT, r: 30, t: 50, b: 60},
+    // (autoexpand is not in the 3.x type definitions, the newest published; plotly.js 4 knows it)
+    margin: {...geometry.margin, autoexpand: false} as Layout["margin"],
 });
 
 // what the scatter and targets figures may add: the histograms along the axes, and the site's purple
 export type FigureOptions = {showHist?: boolean; purple?: string};
 
 // the scatter plot; with a z axis, the points are coloured on a Viridis scale with a colour bar. With showHist,
-// histograms of the points along each axis (bins from the API, api.web2py.density)
+// histograms of the points along each axis (bins from the API, api.web2py.density). The axes' ranges and types
+// come from the API's axes (api.web2py.plots), the same for the three plots of the selection
 export function scatterFigure(data: ScatterData, gridlines: boolean, options: FigureOptions = {}): Figure | null {
     const x = data.outputs.xaxis ?? [],
         y = data.outputs.yaxis ?? [],
@@ -297,10 +327,12 @@ export function scatterFigure(data: ScatterData, gridlines: boolean, options: Fi
         hoverinfo: "skip",
         showlegend: false,
     });
-    const xr = axisRange(x, axes.xaxis.log, axes.xaxis.inverse),
-        yr = axisRange(y, axes.yaxis.log, axes.yaxis.inverse);
+    const xr = plottedAxis(axes.xaxis, x),
+        yr = plottedAxis(axes.yaxis, y);
+    const showHist = Boolean(options.showHist);
+    const geometry = figureGeometry(showHist);
     const layout: Partial<Layout> = {
-        ...baseLayout(),
+        ...baseLayout(geometry),
         hovermode: false,
         xaxis: {range: xr.range, type: xr.type, ...axisStyle(labels.x, gridlines)},
         yaxis: {range: yr.range, type: yr.type, ...axisStyle(labels.y, gridlines)},
@@ -309,25 +341,29 @@ export function scatterFigure(data: ScatterData, gridlines: boolean, options: Fi
     };
     const traces = [points];
     const axisTypes: AxisTypes = {xaxis: xr.type, yaxis: yr.type};
-    if (options.showHist)
-        addMarginalHistograms(traces, layout, [{x, y, color: purple, name: "Stars"}], data.bins, axisTypes, gridlines);
+    if (showHist)
+        addMarginalHistograms(
+            traces,
+            layout,
+            [{x, y, color: purple, name: "Stars"}],
+            data.bins,
+            axisTypes,
+            gridlines,
+            geometry,
+        );
     return {data: traces, layout, hoverLabels: labels, axisTypes};
 }
 
-// the targets plot: one trace per layer the API made, with a legend entry each; a click on an entry hides its
-// layer. With showHist, a histogram of each layer along each axis, in the layer's colour, drawn over each other
-// (bins from the API, shared by the layers)
+// the targets plot: one trace per layer the API made, with a legend entry each under the plot; a click on an
+// entry hides its layer. With showHist, a histogram of each layer along each axis, in the layer's colour, drawn
+// over each other (bins from the API, shared by the layers). The axes' ranges and types come from the API's
+// axes, the same as the scatter plot's for the selection
 export function targetsFigure(data: TargetsData, gridlines: boolean, options: FigureOptions = {}): Figure | null {
     if (!data.layers?.length) return null;
     const showHist = Boolean(options.showHist);
     const axes = data.axes;
     const labels: Record<string, string> = {x: axes.xaxis.label || "X Axis", y: axes.yaxis.label || "Y Axis"};
-    // with the histograms, the legend stops at the points' box and stacks in rows, two of them, three for more
-    // than four lists: each row is a legend of its own (Plotly draws a legend as one row), "legend" the bottom
-    // one, "legend2" above it, "legend3" above that; the lists are dealt out from the top row down
-    const rows = showHist ? (data.layers.length > 4 ? 3 : 2) : 1;
-    const rowOf = legendRows(data.layers.length, rows);
-    const traces = data.layers.map((layer, index) =>
+    const traces = data.layers.map((layer) =>
         trace({
             type: "scattergl",
             x: layer.x,
@@ -335,7 +371,6 @@ export function targetsFigure(data: TargetsData, gridlines: boolean, options: Fi
             mode: "markers",
             name: layer.label,
             legendgroup: layer.label,
-            legend: rowOf[index],
             text: layer.names,
             hoverinfo: "skip",
             marker: {
@@ -349,23 +384,13 @@ export function targetsFigure(data: TargetsData, gridlines: boolean, options: Fi
     );
     const x = data.outputs.xaxis ?? [],
         y = data.outputs.yaxis ?? [];
-    // room below the points for the legend, as the Bokeh plot had
-    const xr = axisRange(x, axes.xaxis.log, axes.xaxis.inverse),
-        yr = axisRange(y, axes.yaxis.log, axes.yaxis.inverse, 3 * MARGIN);
-    const legend: Record<string, unknown> = {
-        orientation: "h",
-        x: showHist ? POINTS_DOMAIN[1] : 1,
-        xanchor: "right",
-        y: 0,
-        yanchor: "bottom",
-        bgcolor: "rgba(255,255,255,0.3)",
-        itemclick: "toggle",
-        itemdoubleclick: "toggleothers",
-    };
-    // tight rows: smaller text, no padding around the entries
-    if (rows > 1) Object.assign(legend, {font: {size: 11}, itemwidth: 30, borderwidth: 0});
+    const xr = plottedAxis(axes.xaxis, x),
+        yr = plottedAxis(axes.yaxis, y);
+    // the legend's rows under the x axis title, in the bottom margin
+    const {legend, room} = legendUnderPlot(data.layers.length, figureGeometry(showHist));
+    const geometry = figureGeometry(showHist, room);
     const layout: Partial<Layout> = {
-        ...baseLayout(),
+        ...baseLayout(geometry),
         hovermode: false,
         xaxis: {range: xr.range, type: xr.type, ...axisStyle(labels.x, gridlines)},
         yaxis: {range: yr.range, type: yr.type, ...axisStyle(labels.y, gridlines)},
@@ -373,8 +398,6 @@ export function targetsFigure(data: TargetsData, gridlines: boolean, options: Fi
         legend: legend as Layout["legend"],
         annotations: [citation()],
     };
-    for (let row = 2; row <= rows; row++)
-        Object.assign(layout, {[`legend${row}`]: {...legend, y: LEGEND_ROW_HEIGHT * (row - 1)}});
     const axisTypes: AxisTypes = {xaxis: xr.type, yaxis: yr.type};
     if (showHist)
         addMarginalHistograms(
@@ -384,6 +407,7 @@ export function targetsFigure(data: TargetsData, gridlines: boolean, options: Fi
             data.bins,
             axisTypes,
             gridlines,
+            geometry,
             HISTOGRAM_OPACITY,
         );
     return {data: traces, layout, hoverLabels: labels, axisTypes};
@@ -424,21 +448,18 @@ export function histFigure(data: HistData, normalize: boolean, inverse: boolean,
     return {data: traces, layout};
 }
 
-// the density map: a heat map of the points, with histograms along the axes when wanted. The API decided
-// the points, the bins (start, end and size of each axis), the colours and the axes (api.web2py.density).
-// With the histograms, the figure is the 2 by 2 grid plotly's make_subplots made: the heat map in the
-// large bottom-left cell, the x histogram above it on the same x axis, the y histogram beside it on the
-// same y axis (column widths 0.8 and 0.2, row heights 0.2 and 0.8, 0.008 between)
-// the density map's height and margins: the colour bar, its title and the date note live in the bottom margin
-const DENSITY_HEIGHT = PLOT_HEIGHT + 20,
-    DENSITY_MARGIN = {l: PLOT_MARGIN_LEFT, r: 30, t: 50, b: 160};
-// the colour bar's top sits this far under the plot area, clear of the x axis ticks and label (0.13 of the plot
-// area's height at full size, as the web2py figure)
-const COLORBAR_GAP = 0.13 * (DENSITY_HEIGHT - DENSITY_MARGIN.t - DENSITY_MARGIN.b);
+// the density map's bottom margin beyond the other plots': the colour bar, its title and, on a line of its own,
+// the "Hypatia Catalog <date>" note; the bar's top sits COLORBAR_GAP px under the data area
+const DENSITY_BOTTOM = 94;
+const COLORBAR_GAP = 56.55;
 
-// With scale, the fraction of the full size the page draws the figure at (a narrow window): Plotly places the
-// colour bar by a fraction of the plot area's height, which shrinks with the figure while the margins, the fonts
-// and the gap the bar needs do not, so the fraction is worked out for the plot area the page will have
+// the density map: a heat map of the points, with histograms along the axes when wanted. The API decided the
+// points, the bins (start, end and size of each axis), the colours and the axes with their ranges
+// (api.web2py.density, api.web2py.plots): the map takes the scatter plot's data area and ranges, so the two lay
+// over each other (2026-12-06). With scale, the fraction of the full size the page draws the figure at (a narrow
+// window): Plotly places the colour bar by a fraction of the plot's height, which shrinks with the figure while
+// the margins, the fonts and the gap the bar needs do not, so the fraction is worked out for the plot the page
+// will have
 export function densityFigure(data: DensityData, gridlines: boolean, scale = 1): Figure | null {
     const x = data.outputs.xaxis ?? [],
         y = data.outputs.yaxis ?? [];
@@ -447,13 +468,13 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
     const xbins = {start: data.bins.xaxis.start, end: data.bins.xaxis.end, size: data.bins.xaxis.size};
     const ybins = {start: data.bins.yaxis.start, end: data.bins.yaxis.end, size: data.bins.yaxis.size};
     const histogramMarker = {color: data.histogram_color, line: {color: "black", width: 1}};
-    const xType = axes.xaxis.log ? "log" : "linear",
-        yType = axes.yaxis.log ? "log" : "linear";
-    const xAutorange = axes.xaxis.inverse ? "reversed" : true,
-        yAutorange = axes.yaxis.inverse ? "reversed" : true;
-    // the colour bar lies under the plot, so the heat map keeps the width and shape of the other pages' plots;
-    // centred under the heat map's column (80% of the width beside the side histogram, all of it without)
-    const heatmapWidth = data.show_xyhist ? 0.8 : 1.0;
+    const xr = plottedAxis(axes.xaxis, x),
+        yr = plottedAxis(axes.yaxis, y);
+    const geometry = figureGeometry(data.show_xyhist, DENSITY_BOTTOM);
+    const extentH = Math.round(geometry.height * scale) - geometry.margin.t - geometry.margin.b;
+    // the colour bar lies under the data area, as wide as it and centred under it; its position is a fraction of
+    // the plot's extent, which the histogram strips widen, so it is worked out from the pixels
+    const dataFraction = geometry.pointsX[1];
     const heatmap: Record<string, unknown> = {
         type: "histogram2d",
         x,
@@ -465,10 +486,10 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
         colorbar: {
             title: {text: "Number of stars per bin", side: "bottom"},
             orientation: "h",
-            x: heatmapWidth / 2,
+            x: dataFraction / 2,
             xanchor: "center",
-            len: heatmapWidth,
-            y: -COLORBAR_GAP / (Math.round(DENSITY_HEIGHT * scale) - DENSITY_MARGIN.t - DENSITY_MARGIN.b),
+            len: dataFraction,
+            y: -COLORBAR_GAP / extentH,
             yanchor: "top",
             thickness: 15,
             outlinecolor: "#cccccc",
@@ -476,15 +497,30 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
         },
         showscale: true,
     };
-    // the figure's own layout over the shared one: a tinted plot area, room under the x axis for the colour bar,
-    // its title and, on a line of its own under those, the "Hypatia Catalog <date>" note (on the heat map it
-    // would sit on a bin; beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06). The
-    // note's line adds 20 px to the bottom margin and to the figure's height alike, so the map keeps its size.
-    // The title is the scatter plot's, and names the saved image (issue #56); as the web2py figure.
+    // the data axes framed, with the API's range (not Plotly's, which would be the bins' edges), the title 15 px
+    // off the tick labels and the margins fixed, as every plot's axes
+    const dataAxis = (label: string, plotted: {range: [number, number]; type: AxisType}, frame: object) => ({
+        title: {text: label, font: {size: AXIS_FONT_SIZE}, standoff: 15},
+        automargin: false,
+        tickfont: {size: AXIS_FONT_SIZE},
+        type: plotted.type,
+        autorange: false,
+        range: plotted.range,
+        showline: true,
+        linecolor: "black",
+        mirror: true,
+        ticks: "outside" as const,
+        ticklen: 6,
+        tickwidth: 1,
+        gridwidth: 1,
+        ...frame,
+    });
+    // the figure's own layout over the shared one: a tinted plot area, the title, and under the colour bar's
+    // title, on a line of its own, the "Hypatia Catalog <date>" note (on the heat map it would sit on a bin;
+    // beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06). The title is the scatter
+    // plot's, and names the saved image (issue #56)
     const layout: Partial<Layout> = {
-        ...baseLayout(),
-        height: DENSITY_HEIGHT,
-        margin: {...DENSITY_MARGIN},
+        ...baseLayout(geometry),
         plot_bgcolor: "#E5ECF6",
         bargap: 0.05,
         showlegend: false,
@@ -492,9 +528,8 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
         annotations: [citation(-148)],
     };
     if (data.show_xyhist) {
-        const gap = 0.008,
-            large = 0.8 * (1 - gap),
-            small = large + gap;
+        // a histogram above the heat map on its x axis, one beside it on its y axis, in the strips of the
+        // geometry; the histograms are named after the axis, the hover text being the bin's count alone
         const top = trace({
             type: "histogram",
             x,
@@ -518,64 +553,22 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
             yaxis: "y",
         });
         Object.assign(heatmap, {xaxis: "x", yaxis: "y"});
-        const edge = {
-            showgrid: true,
-            gridcolor: "white",
-            gridwidth: 1,
-            showline: true,
-            linewidth: 1,
-            linecolor: "black",
-            mirror: true,
-            ticks: "outside" as const,
-            ticklen: 6,
-            tickwidth: 1,
-            automargin: TEMPLATE_AXIS.automargin,
-        };
+        // the heat map's axes framed, with white gridlines on the coloured background; the histograms' count
+        // axes with the page's gridlines toggle
+        const frame = {showgrid: true, gridcolor: "white", linewidth: 1};
+        const counts = {autorange: true, showgrid: gridlines, gridcolor: "#e5e5e5", zeroline: false, automargin: false};
         Object.assign(layout, {
-            xaxis: {
-                domain: [0, large],
-                title: {text: axes.xaxis.label, standoff: TEMPLATE_AXIS.standoff},
-                type: xType,
-                autorange: xAutorange,
-                ...edge,
-            },
-            yaxis: {
-                domain: [0, large],
-                title: {text: axes.yaxis.label, standoff: TEMPLATE_AXIS.standoff},
-                type: yType,
-                autorange: yAutorange,
-                ...edge,
-            },
-            yaxis2: {domain: [small, 1], autorange: true, showgrid: gridlines},
-            xaxis2: {domain: [small, 1], autorange: true, showgrid: gridlines},
+            xaxis: {...dataAxis(axes.xaxis.label, xr, frame), domain: geometry.pointsX},
+            yaxis: {...dataAxis(axes.yaxis.label, yr, frame), domain: geometry.pointsY},
+            yaxis2: {...counts, domain: geometry.histY, anchor: "x"},
+            xaxis2: {...counts, domain: geometry.histX, anchor: "y"},
         });
         return {data: [top, side, trace(heatmap)], layout};
     }
-    const edge = {
-        showgrid: false,
-        gridwidth: 1,
-        showline: true,
-        linewidth: 2,
-        linecolor: "black",
-        mirror: true,
-        ticks: "outside" as const,
-        ticklen: 6,
-        tickwidth: 1,
-        automargin: TEMPLATE_AXIS.automargin,
-    };
+    const frame = {showgrid: false, linewidth: 2};
     Object.assign(layout, {
-        xaxis: {
-            title: {text: axes.xaxis.label, standoff: TEMPLATE_AXIS.standoff},
-            type: xType,
-            autorange: xAutorange,
-            ...edge,
-        },
-        yaxis: {
-            title: {text: axes.yaxis.label, standoff: TEMPLATE_AXIS.standoff},
-            type: yType,
-            autorange: yAutorange,
-            ...edge,
-        },
+        xaxis: dataAxis(axes.xaxis.label, xr, frame),
+        yaxis: dataAxis(axes.yaxis.label, yr, frame),
     });
     return {data: [trace(heatmap)], layout};
 }

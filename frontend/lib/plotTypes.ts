@@ -1,6 +1,14 @@
 // What the API's plot and table endpoints return (api.web2py.plots, api.web2py.table)
 
-export type AxisInfo = {label: string; log: boolean; inverse: boolean};
+// an axis as the API decided it: the label, the log and inverse requests, and (the scatter, targets and density
+// data) the range to draw and its type, by one rule for the three plots (api.web2py.plots.axis_range)
+export type AxisInfo = {
+    label: string;
+    log: boolean;
+    inverse: boolean;
+    range?: [number, number] | null;
+    type?: "linear" | "log";
+};
 
 // one axis's histogram bins (api.web2py.density.axis_bins): the range, the width and how it was chosen; a
 // warning when the "error" rule had no error to use, and "widened" or "cut" when the width was changed to

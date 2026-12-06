@@ -1,23 +1,151 @@
 import {describe, expect, test} from "vitest";
-import {axisRange, densityFigure, histFigure, scatterFigure, PLOT_HEIGHT} from "@/components/plot/figures";
-import type {DensityData} from "@/lib/plotTypes";
+import {
+    densityFigure,
+    histFigure,
+    scatterFigure,
+    targetsFigure,
+    plottedAxis,
+    figureGeometry,
+    DATA_WIDTH,
+    DATA_HEIGHT,
+    PLOT_MARGIN_LEFT,
+    type Figure,
+} from "@/components/plot/figures";
+import type {DensityData, TargetsData} from "@/lib/plotTypes";
 
-describe("an axis range", () => {
-    test("adds a 10 % margin each side", () => {
-        expect(axisRange([0, 10])).toEqual({range: [-1, 11], type: "linear"});
+describe("a plotted axis", () => {
+    test("takes the range and type the API decided", () => {
+        expect(plottedAxis({label: "x", log: true, inverse: false, range: [0, 2], type: "log"}, [1, 100])).toEqual({
+            range: [0, 2],
+            type: "log",
+        });
     });
-    test("inverted, the range is reversed", () => {
-        expect(axisRange([0, 10], false, true).range).toEqual([11, -1]);
+    test("without them (an older API), the values' own span, linear", () => {
+        expect(plottedAxis({label: "x", log: false, inverse: false}, [3, 1, 2])).toEqual({
+            range: [1, 3],
+            type: "linear",
+        });
+        expect(plottedAxis(undefined, []).range).toEqual([0, 0]);
     });
-    test("log: from the smallest positive value, in powers of ten; linear when nothing is positive", () => {
-        const log = axisRange([1, 100], true);
-        expect(log.type).toBe("log");
-        expect(log.range[0]).toBeCloseTo(0);
-        expect(log.range[1]).toBeCloseTo(Math.log10(109.9));
-        expect(axisRange([-2, -1], true).type).toBe("linear");
+});
+
+// where a figure's data area lies, in pixels from the figure's top left corner, and its size: the margins, the
+// plot's extent and the data axes' domains
+function dataArea(figure: Figure) {
+    const {width = 0, height = 0, margin} = figure.layout;
+    const m = margin as {l: number; r: number; t: number; b: number};
+    const xd = (figure.layout.xaxis?.domain as [number, number] | undefined) ?? [0, 1];
+    const yd = (figure.layout.yaxis?.domain as [number, number] | undefined) ?? [0, 1];
+    const extentW = width - m.l - m.r,
+        extentH = height - m.t - m.b;
+    return {
+        left: m.l,
+        top: m.t + Math.round(extentH * (1 - yd[1])),
+        w: Math.round(extentW * (xd[1] - xd[0])),
+        h: Math.round(extentH * (yd[1] - yd[0])),
+    };
+}
+
+describe("the one view of the data (2026-12-06)", () => {
+    const axes = {
+        xaxis: {
+            label: "[Fe/H]",
+            log: false,
+            inverse: false,
+            range: [-1, 3] as [number, number],
+            type: "linear" as const,
+        },
+        yaxis: {
+            label: "[Si/H]",
+            log: false,
+            inverse: false,
+            range: [0, 5] as [number, number],
+            type: "linear" as const,
+        },
+    };
+    const scatter = {
+        outputs: {name: ["a", "b", "c"], xaxis: [0, 1, 2], yaxis: [1, 2, 3]},
+        labels: {},
+        axes,
+        star_count: 3,
+        planet_count: null,
+        is_loggable: {},
+        bins: {
+            xaxis: {start: 0, end: 2, size: 1, mode: "std dev"},
+            yaxis: {start: 1, end: 3, size: 1, mode: "std dev"},
+        },
+    };
+    const targets: TargetsData = {
+        ...scatter,
+        layers: [
+            {
+                group: "a",
+                label: "A",
+                color: "red",
+                fill_alpha: 0.5,
+                line_alpha: 0.5,
+                marker: "circle",
+                x: [0],
+                y: [1],
+                names: ["a"],
+                handles: [[]],
+            },
+            {
+                group: "b",
+                label: "B",
+                color: "blue",
+                fill_alpha: 0.5,
+                line_alpha: 0.5,
+                marker: "square",
+                x: [1, 2],
+                y: [2, 3],
+                names: ["b", "c"],
+                handles: [[], []],
+            },
+        ],
+        number_of_targets: 3,
+    };
+    const density: DensityData = {
+        ...scatter,
+        show_xyhist: true,
+        color_palette: "HyPurple",
+        color_scale: "Viridis",
+        histogram_color: "#4e11b7",
+        bin_tags: [],
+    };
+    const figures = {
+        scatter: scatterFigure(scatter, false)!,
+        "scatter with histograms": scatterFigure(scatter, false, {showHist: true})!,
+        targets: targetsFigure(targets, false)!,
+        "targets with histograms": targetsFigure(targets, false, {showHist: true})!,
+        density: densityFigure({...density, show_xyhist: false}, false)!,
+        "density with histograms": densityFigure(density, false)!,
+    };
+    test("the data area is 650 by 509 px at the same place in every figure, histograms or not", () => {
+        for (const figure of Object.values(figures)) {
+            const area = dataArea(figure);
+            expect(area.w).toBe(DATA_WIDTH);
+            expect(area.h).toBe(DATA_HEIGHT);
+            expect(area.left).toBe(PLOT_MARGIN_LEFT);
+            expect(area.top).toBe(50 + (figure.layout.xaxis?.domain ? 143 : 0));
+        }
+        expect(figureGeometry(false).width).toBe(750);
+        expect(figureGeometry(false).height).toBe(625);
     });
-    test("one value still gives a range", () => {
-        expect(axisRange([5]).range).toEqual([3.8, 6.2]);
+    test("every figure draws the ranges the API decided", () => {
+        for (const figure of Object.values(figures)) {
+            expect(figure.layout.xaxis?.range).toEqual([-1, 3]);
+            expect(figure.layout.yaxis?.range).toEqual([0, 5]);
+        }
+    });
+    test("the targets legend lies under the plot, in the bottom margin, and the margins never auto-expand", () => {
+        const figure = figures.targets;
+        const legend = figure.layout.legend as {y: number; yanchor: string};
+        expect(legend.yanchor).toBe("top");
+        expect(legend.y).toBeLessThan(0);
+        expect((figure.layout.margin as {b: number}).b).toBeGreaterThan(66);
+        for (const other of Object.values(figures))
+            expect((other.layout.margin as {autoexpand: boolean}).autoexpand).toBe(false);
     });
 });
 
@@ -99,19 +227,19 @@ describe("the density figure", () => {
             "2 planets selected from 3 stars",
         );
     });
-    test("puts the date note on a line of its own under the colour bar, in a figure 20 px taller", () => {
+    test("puts the date note on a line of its own under the colour bar, in a bottom margin 94 px deeper", () => {
         const figure = densityFigure(data, false)!;
         const note = figure.layout.annotations![0] as {text: string; yshift: number};
         expect(note.text).toMatch(/^Hypatia Catalog \d{4}-\d{2}-\d{2}$/);
         expect(note.yshift).toBe(-148);
-        expect(figure.layout.height).toBe(PLOT_HEIGHT + 20);
+        expect(figure.layout.height).toBe(50 + 509 + 160);
         expect(figure.layout.margin!.b).toBe(160);
     });
     test("drawn smaller, the colour bar keeps its distance under the plot area in pixels", () => {
         const bar = (scale: number) =>
             (densityFigure(data, false, scale)!.data[0] as {colorbar: {y: number}}).colorbar.y;
-        expect(bar(1)).toBeCloseTo(-0.13);
-        // half size: the plot area is 323 - 210 = 113 px tall, the bar 56.55 px under it
-        expect(bar(0.5)).toBeCloseTo(-56.55 / 113);
+        expect(bar(1)).toBeCloseTo(-56.55 / 509);
+        // half size: the plot is round(719 / 2) - 210 = 150 px tall, the bar 56.55 px under it
+        expect(bar(0.5)).toBeCloseTo(-56.55 / 150);
     });
 });
