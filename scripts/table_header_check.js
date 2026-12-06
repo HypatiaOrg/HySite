@@ -11,6 +11,11 @@
 const { chromium } = require('playwright-core');
 const [frontend, base, shots] = process.argv.slice(2);
 const pages = { web2py: '/hypatia/default/launch', next: '/scatter' };
+// how each frontend switches the References columns on, which makes the table wider than any window
+const showReferences = {
+  web2py: async (page) => { await page.click('#pt-ref'); await page.click('#tablesettings input[type=submit]'); },
+  next: async (page) => { await page.getByRole('button', { name: 'Reference', exact: true }).click(); },
+};
 if (!pages[frontend] || !base) {
   console.error('usage: node scripts/table_header_check.js web2py|next <base_url> [screenshot folder]');
   process.exit(2);
@@ -55,9 +60,20 @@ const atTop = (list) => list.filter((c) => c.width > 0 && c.top >= -1 && c.top <
   ok(`${frontend}: the copy's column sits over the table's`, real && top[0] && Math.abs(real.left - top[0].left) <= 1 && Math.abs(real.width - top[0].width) <= 1, JSON.stringify(fe));
   if (shots) await page.screenshot({ path: `${shots}/${frontend}-header-scrolled.png` });
 
-  // a narrow window: the table scrolls sideways in its box, and the copy follows the box's scroll
+  // a narrow window: the table scrolls sideways in its box, and the copy follows the box's scroll. The
+  // web2py page stops shrinking at about 1300 px and the window scrolls instead, so its default table still
+  // fits its box in a narrow window; then the References go on, and the table is wider than any window
   await page.setViewportSize({ width: 700, height: 900 });
   await page.waitForTimeout(400);
+  const overflows = () => page.evaluate(() => {
+    const b = document.querySelector('thead th').closest('table').parentElement;
+    return b.scrollWidth > b.clientWidth;
+  });
+  if (!(await overflows())) {
+    await showReferences[frontend](page);
+    await page.waitForFunction(() => [...document.querySelectorAll('thead th')].some((th) => /reference/i.test(th.textContent)), null, { timeout: 60000 });
+    await page.waitForTimeout(500);
+  }
   box = await tableBox();
   await scrollTo(box.top + 800);
   const scrolled = await page.evaluate(() => {
