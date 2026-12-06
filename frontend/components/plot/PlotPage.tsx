@@ -30,6 +30,8 @@ import {
     PLOT_HEIGHT,
     PLOT_CONFIG,
     figureGeometry,
+    COLORBAR_SIDE,
+    hasColorAxis,
 } from "@/components/plot/figures";
 import PlotlyFigure from "@/components/plot/PlotlyFigure";
 import PlotControls from "@/components/plot/PlotControls";
@@ -111,7 +113,9 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
     // figure's width is known once it is made; the density map's colour bar needs the scale before, so the
     // width it is measured against is the one of its own geometry (figures.ts)
     const [plotBox, plotBoxWidth] = useElementWidth<HTMLDivElement>();
-    const figureWidthFor = (showHist: boolean) => figureGeometry(showHist).width;
+    const figureWidthFor = (showHist: boolean) =>
+        figureGeometry(showHist, 0, kind === "scatter" && data && hasColorAxis(data as ScatterData) ? COLORBAR_SIDE : 0)
+            .width;
     const scale = plotBoxWidth
         ? Math.min(1, plotBoxWidth / figureWidthFor(kind === "density" ? isOn(settings, "show_xyhist") : showHist))
         : 1;

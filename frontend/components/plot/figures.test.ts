@@ -9,6 +9,8 @@ import {
     DATA_WIDTH,
     DATA_HEIGHT,
     PLOT_MARGIN_LEFT,
+    COLORBAR_SIDE,
+    hasColorAxis,
     type Figure,
 } from "@/components/plot/figures";
 import type {DensityData, TargetsData} from "@/lib/plotTypes";
@@ -113,9 +115,16 @@ describe("the one view of the data (2026-12-06)", () => {
         histogram_color: "#4e11b7",
         bin_tags: [],
     };
+    const coloured = {
+        ...scatter,
+        outputs: {...scatter.outputs, zaxis: [5000, 5500, 6000]},
+        axes: {...axes, zaxis: {label: "Effective Temperature", log: false, inverse: false}},
+    };
     const figures = {
         scatter: scatterFigure(scatter, false)!,
         "scatter with histograms": scatterFigure(scatter, false, {showHist: true})!,
+        "scatter with a colour axis": scatterFigure(coloured, false)!,
+        "scatter with a colour axis and histograms": scatterFigure(coloured, false, {showHist: true})!,
         targets: targetsFigure(targets, false)!,
         "targets with histograms": targetsFigure(targets, false, {showHist: true})!,
         density: densityFigure({...density, show_xyhist: false}, false)!,
@@ -131,6 +140,24 @@ describe("the one view of the data (2026-12-06)", () => {
         }
         expect(figureGeometry(false).width).toBe(750);
         expect(figureGeometry(false).height).toBe(625);
+    });
+    test("a colour axis puts its bar beside the plot, as tall as the data area, in a wider right margin (2026-12-06)", () => {
+        expect(hasColorAxis(scatter)).toBe(false);
+        expect(hasColorAxis(coloured)).toBe(true);
+        for (const [showHist, extentW, extentH] of [
+            [false, 650, 509],
+            [true, 793, 652],
+        ] as Array<[boolean, number, number]>) {
+            const figure = scatterFigure(coloured, false, {showHist})!;
+            expect(figure.layout.width).toBe(70 + extentW + 30 + COLORBAR_SIDE);
+            const bar = (figure.data[0] as {marker: {colorbar: Record<string, unknown>}}).marker.colorbar;
+            expect(bar.title).toEqual({text: "Effective Temperature", side: "right"});
+            expect(bar.x).toBeCloseTo(1 + 15 / extentW);
+            expect(bar.y).toBe(0);
+            expect(bar.len).toBeCloseTo(509 / extentH);
+            expect(bar.thickness).toBe(20);
+            expect([bar.xpad, bar.ypad]).toEqual([0, 0]);
+        }
     });
     test("every figure draws the ranges the API decided", () => {
         for (const figure of Object.values(figures)) {

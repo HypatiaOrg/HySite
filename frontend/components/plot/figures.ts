@@ -24,6 +24,13 @@ const MARGIN_TOP = 50,
     MARGIN_BOTTOM = 66; // the bottom one holds the tick labels and the axis title
 const HISTOGRAM_STRIP = 130,
     HISTOGRAM_GAP = 13;
+// the Scatter plot's colour bar (a z axis): room beside the plot in the right margin for the bar, COLORBAR_SIDE_GAP
+// px off the plot, its tick labels and its title; the bar is as tall as the data area. Until 2026-12-06 the bar
+// lay 0.4 of the plot tall at the plot's edge, and once the margins stopped growing for it (the one view of the
+// data) its labels and title were cut off at the figure's edge
+export const COLORBAR_SIDE = 105;
+const COLORBAR_SIDE_GAP = 15,
+    COLORBAR_THICKNESS = 20;
 const LEGEND_ROW = 22; // px: one row of the Target Lists legend under the plot
 const LEGEND_PER_ROW = 5; // entries in a row of that legend
 // the toolbar: Plotly's "Zoom" is the drag-a-rectangle zoom, which the Bokeh toolbar called "Box Zoom", and visitors
@@ -82,13 +89,13 @@ export type Geometry = {
     histX: [number, number];
     histY: [number, number];
 };
-export function figureGeometry(showHist: boolean, bottomExtra = 0): Geometry {
+export function figureGeometry(showHist: boolean, bottomExtra = 0, rightExtra = 0): Geometry {
     const grow = showHist ? HISTOGRAM_GAP + HISTOGRAM_STRIP : 0;
     const extentW = DATA_WIDTH + grow,
         extentH = DATA_HEIGHT + grow;
-    const margin = {l: PLOT_MARGIN_LEFT, r: MARGIN_RIGHT, t: MARGIN_TOP, b: MARGIN_BOTTOM + bottomExtra};
+    const margin = {l: PLOT_MARGIN_LEFT, r: MARGIN_RIGHT + rightExtra, t: MARGIN_TOP, b: MARGIN_BOTTOM + bottomExtra};
     return {
-        width: PLOT_MARGIN_LEFT + extentW + MARGIN_RIGHT,
+        width: PLOT_MARGIN_LEFT + extentW + margin.r,
         height: MARGIN_TOP + extentH + margin.b,
         margin,
         extent: [extentW, extentH],
@@ -269,6 +276,11 @@ export type FigureOptions = {showHist?: boolean; purple?: string};
 // the scatter plot; with a z axis, the points are coloured on a Viridis scale with a colour bar. With showHist,
 // histograms of the points along each axis (bins from the API, api.web2py.density). The axes' ranges and types
 // come from the API's axes (api.web2py.plots), the same for the three plots of the selection
+// whether the scatter data colours its points: a z axis with values (the figure is then wider by COLORBAR_SIDE)
+export function hasColorAxis(data: ScatterData): boolean {
+    return Boolean(data.axes?.zaxis) && (data.outputs?.zaxis?.length ?? 0) > 0;
+}
+
 export function scatterFigure(data: ScatterData, gridlines: boolean, options: FigureOptions = {}): Figure | null {
     const x = data.outputs.xaxis ?? [],
         y = data.outputs.yaxis ?? [],
@@ -278,7 +290,9 @@ export function scatterFigure(data: ScatterData, gridlines: boolean, options: Fi
     const axes = data.axes;
     const labels: Record<string, string> = {x: axes.xaxis.label || "X Axis", y: axes.yaxis.label || "Y Axis"};
     const z = data.outputs.zaxis ?? [];
-    const hasZ = Boolean(axes.zaxis) && z.length > 0;
+    const hasZ = hasColorAxis(data);
+    const showHist = Boolean(options.showHist);
+    const geometry = figureGeometry(showHist, 0, hasZ ? COLORBAR_SIDE : 0);
     const marker: Record<string, unknown> = {
         size: 8,
         color: purple,
@@ -289,10 +303,18 @@ export function scatterFigure(data: ScatterData, gridlines: boolean, options: Fi
     if (hasZ && axes.zaxis) {
         labels.z = axes.zaxis.label || "Z Axis";
         customdata = z;
+        // beside the plot (past the histogram strip when there is one), from the data area's bottom to its top
+        // exactly: Plotly pads the bar's colours 10 px inside its length and offset unless told not to
         const colorbar: Record<string, unknown> = {
             title: {text: labels.z.replace(/_/g, " "), side: "right"},
-            len: 0.4,
-            thickness: 15,
+            x: 1 + COLORBAR_SIDE_GAP / geometry.extent[0],
+            xanchor: "left",
+            y: 0,
+            yanchor: "bottom",
+            len: geometry.pointsY[1],
+            thickness: COLORBAR_THICKNESS,
+            xpad: 0,
+            ypad: 0,
             outlinecolor: "#cccccc",
             outlinewidth: 1,
         };
@@ -329,8 +351,6 @@ export function scatterFigure(data: ScatterData, gridlines: boolean, options: Fi
     });
     const xr = plottedAxis(axes.xaxis, x),
         yr = plottedAxis(axes.yaxis, y);
-    const showHist = Boolean(options.showHist);
-    const geometry = figureGeometry(showHist);
     const layout: Partial<Layout> = {
         ...baseLayout(geometry),
         hovermode: false,
