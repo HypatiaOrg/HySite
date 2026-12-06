@@ -456,18 +456,6 @@ def create_plotly_hist(series: list[dict], edges: list[float], x_range: list[flo
     return figure_html(fig, div_id='hist-plot')
 
 
-def density_axis(axis_type: str, inverse: bool, gridcolor: str | None = None, linewidth: int | None = None) -> dict:
-    """A density map axis: log or linear, reversed when inverted, gridlines in gridcolor (none without), and with
-    linewidth a frame: a line on all four sides with the ticks outside."""
-    style = dict(type=axis_type, autorange='reversed' if inverse else True, showgrid=gridcolor is not None, gridwidth=1)
-    if gridcolor:
-        style['gridcolor'] = gridcolor
-    if linewidth:
-        style.update(showline=True, linewidth=linewidth, linecolor='black', mirror=True, ticks='outside', ticklen=6,
-                     tickwidth=1)
-    return style
-
-
 # the density map's bottom margin beyond the other plots': the colour bar, its title and, on a line of its own,
 # the "Hypatia Catalog <date>" note; the bar's top sits COLORBAR_GAP px under the data area
 DENSITY_BOTTOM = 94
@@ -517,12 +505,12 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
     # background would colour the histogram strips too)
     fig.add_shape(type='rect', xref='x domain', yref='y domain', x0=0, x1=1, y0=0, y1=1, layer='below',
                   fillcolor=zero_color or histogram_color, line=dict(width=0))
-    # the data axes framed, with the API's range (not Plotly's, which would be the bins' edges), the title
-    # 15 px off the tick labels and the margins fixed, as every plot's axes (axis_style)
-    def data_axis(label, axis_type, inverse, plotted, **style):
-        return dict(density_axis(axis_type, inverse, **style), autorange=False, range=plotted, zeroline=False,
-                    title=dict(text=label, font=dict(size=AXIS_FONT_SIZE), standoff=15), automargin=False,
-                    tickfont=dict(size=AXIS_FONT_SIZE), domain=None)
+    # the data axes as every plot's axes (axis_style: the same ticks, line, fonts and fixed margins, so the tick
+    # labels of the three plots lie on the same pixels; the map's own tick length and 2 px frame moved them by
+    # 1 to 2 px, 2026-12-06), framed on all four sides, without gridlines, with the API's range (not Plotly's,
+    # which would be the bins' edges; reversed by the API when inverted)
+    def data_axis(label, axis_type, plotted):
+        return dict(axis_style(label, False), type=axis_type, autorange=False, range=plotted, mirror=True)
     if show_xyhist:
         # a histogram above the heat map on its x axis, one beside it on its y axis, in the strips of the
         # geometry; the histograms are named after the axis, the hover text being the bin's count alone
@@ -535,14 +523,13 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
         # toggle
         counts = dict(autorange=True, showgrid=do_gridlines, gridcolor='#e5e5e5', zeroline=False, automargin=False)
         fig.update_layout(
-            xaxis=dict(data_axis(x_label, x_type, xaxisinv, x_range, linewidth=1), domain=geometry['points_x']),
-            yaxis=dict(data_axis(y_label, y_type, yaxisinv, y_range, linewidth=1), domain=geometry['points_y']),
+            xaxis=dict(data_axis(x_label, x_type, x_range), domain=geometry['points_x']),
+            yaxis=dict(data_axis(y_label, y_type, y_range), domain=geometry['points_y']),
             yaxis2=dict(counts, domain=geometry['hist_y'], anchor='x'),
             xaxis2=dict(counts, domain=geometry['hist_x'], anchor='y'),
         )
     else:
-        fig.update_layout(xaxis=data_axis(x_label, x_type, xaxisinv, x_range, linewidth=2),
-                          yaxis=data_axis(y_label, y_type, yaxisinv, y_range, linewidth=2))
+        fig.update_layout(xaxis=data_axis(x_label, x_type, x_range), yaxis=data_axis(y_label, y_type, y_range))
     # the figure's own layout over the shared one: a tinted plot area (seen in the histogram strips), the title,
     # and under the colour bar's title, on a line of its own, the "Hypatia Catalog <date>" note (on the heat map
     # it would sit on a bin; beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06)
