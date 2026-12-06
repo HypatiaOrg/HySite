@@ -496,7 +496,9 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
         fig.update_xaxes(title_text=x_label, **density_axis(x_type, xaxisinv, linewidth=2))
         fig.update_yaxes(title_text=y_label, **density_axis(y_type, yaxisinv, linewidth=2))
     # the figure's own layout over the shared one: a tinted plot area, room under the x axis for the colour bar,
-    # its title and, under those, the "Hypatia Catalog <date>" note (on the heat map it would sit on a bin)
+    # its title and, on a line of its own under those, the "Hypatia Catalog <date>" note (on the heat map it
+    # would sit on a bin; beside the colour bar's title it ran into it on a Mac's wider font, 2026-12-06). The
+    # note's line adds 20 px to the bottom margin and to the figure's height alike, so the map keeps its size.
     return figure_html(fig, div_id='density-plot', plot_bgcolor='#E5ECF6', bargap=0.05, showlegend=False,
-                       title=plot_title(selection_title(star_count, planet_count)), annotations=[citation(y_shift=-128)],
-                       margin=dict(l=PLOT_MARGIN_LEFT, r=30, t=50, b=140))
+                       title=plot_title(selection_title(star_count, planet_count)), annotations=[citation(y_shift=-148)],
+                       height=PLOT_HEIGHT + 20, margin=dict(l=PLOT_MARGIN_LEFT, r=30, t=50, b=160))
