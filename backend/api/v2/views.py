@@ -102,7 +102,11 @@ class Composition(View):
 
 class Data(View):
     def get(self, request):
-        graph_settings = graph_settings_from_request(request.GET)
+        # The API page documents this endpoint as returning the scatter plot's values unless mode=hist is sent,
+        # and the parser only queries the y and z axes in scatter mode: without this default a request such as
+        # ?xaxis1=Fe&yaxis1=Si, the page's own example, answered with the x axis alone (issue #56, 2026-11-06).
+        # A mode in the request still overrides the default.
+        graph_settings = graph_settings_from_request(request.GET, mode='scatter')
         # get more settings about how to process the data
         graph_data, labels, to_v2, from_v2, _is_loggable, _unique_star_names \
             = graph_query_pipeline_web2py(graph_settings=graph_settings)
