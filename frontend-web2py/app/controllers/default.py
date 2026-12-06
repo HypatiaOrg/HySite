@@ -128,11 +128,27 @@ def bin_sizes_used(bins: dict | None, boxes: list) -> dict:
     return sizes
 
 
-def plot_settings():
+# the bin size boxes that belong to each axis: a new parameter on the axis puts its boxes back to the default rule
+AXIS_BIN_BOXES = {'x': ('xhist_bin_size', 'hist_bin_size'), 'y': ('yhist_bin_size',)}
+
+
+def plot_settings() -> dict[str, str]:
+    """The session takes the settings the request sends. Returns the bin size boxes put back to the default
+    (empty, the standard-deviation rule) because the request changed their axis's parameter or denominator, so
+    the plot fragment can clear them on the page: a width typed or fitted for [Fe/H] means nothing for Teff
+    (the science team's request, issue #56, 2026-11-06)."""
     all_request_vars = set(request.vars.keys())
+    axes_before = {prefix: (session[f'{prefix}axis1'], session[f'{prefix}axis2']) for prefix in AXIS_BIN_BOXES}
     # set new session values (non-toggles controls) from the request; only known settings are kept
     for key in (all_request_vars - toggle_graph_vars) & session_request_vars:
         session[key] = request.vars[key]
+    reset_boxes = {}
+    for prefix, boxes in AXIS_BIN_BOXES.items():
+        axis_sent = f'{prefix}axis1' in all_request_vars or f'{prefix}axis2' in all_request_vars
+        if axis_sent and (session[f'{prefix}axis1'], session[f'{prefix}axis2']) != axes_before[prefix]:
+            for box in boxes:
+                session[box] = ''
+                reset_boxes[box] = ''
     # toggles (checkboxes): a checked box is sent, an unchecked one is not. So a toggle in the request is
     # on, and a toggle that the sending form has (its "toggle_vars" list) but did not send is off. Toggles
     # that are not on that form keep their session value: the scatter page's form must not switch off the
@@ -155,6 +171,8 @@ def plot_settings():
             session.catalogs = []
     elif session.catalogs is None:
         session.catalogs = []
+    return reset_boxes
+
 
 def axis_args(axes: dict, prefixes: str) -> dict:
     """The keyword arguments the figure functions take for the axes the API decided (api.web2py.plots,
@@ -169,11 +187,11 @@ def axis_args(axes: dict, prefixes: str) -> dict:
 
 
 def graph():
-    plot_settings()
+    reset_boxes = plot_settings()
     settings = get_settings()
     graph_data = api_json('scatter/', settings)
     warnings = bin_warnings(graph_data.get('bins'), BIN_BOXES_XY)
-    sizes = bin_sizes_used(graph_data.get('bins'), BIN_BOXES_XY)
+    sizes = reset_boxes | bin_sizes_used(graph_data.get('bins'), BIN_BOXES_XY)
     # the plot: the API decided the labels and the log/inverted axes (api.web2py.plots); Plotly draws (models/plot_plotly.py)
     axes = graph_data['axes']
     outputs = graph_data['outputs']
@@ -193,11 +211,11 @@ def graph():
 
 
 def graph_targets():
-    plot_settings()
+    reset_boxes = plot_settings()
     settings = get_settings()
     graph_data = api_json('targets/', settings)
     warnings = bin_warnings(graph_data.get('bins'), BIN_BOXES_XY)
-    sizes = bin_sizes_used(graph_data.get('bins'), BIN_BOXES_XY)
+    sizes = reset_boxes | bin_sizes_used(graph_data.get('bins'), BIN_BOXES_XY)
     # the plot: the API grouped the stars into layers and decided the axes (api.web2py.plots)
     axes = graph_data['axes']
     outputs = graph_data['outputs']
@@ -214,11 +232,11 @@ def graph_targets():
 
 
 def graph_hist():
-    plot_settings()
+    reset_boxes = plot_settings()
     settings = get_settings()
     graph_data = api_json('hist/', settings)
     warnings = bin_warnings({'xaxis': graph_data.get('bins')}, BIN_BOXES_HIST)
-    sizes = bin_sizes_used({'xaxis': graph_data.get('bins')}, BIN_BOXES_HIST)
+    sizes = reset_boxes | bin_sizes_used({'xaxis': graph_data.get('bins')}, BIN_BOXES_HIST)
     # the plot: the API made the series over shared bins (api.web2py.plots)
     labels = graph_data['labels']   # the API names them by axis: 'xaxis', 'yaxis'
     div = create_plotly_hist(series=graph_data['series'], edges=graph_data['edges'],
@@ -232,11 +250,11 @@ def graph_hist():
 
 
 def graph_density():
-    plot_settings()
+    reset_boxes = plot_settings()
     settings = get_settings()
     graph_data = api_json('density/', settings)
     warnings = bin_warnings(graph_data.get('bins'), BIN_BOXES_XY)
-    sizes = bin_sizes_used(graph_data.get('bins'), BIN_BOXES_XY)
+    sizes = reset_boxes | bin_sizes_used(graph_data.get('bins'), BIN_BOXES_XY)
     # the plot: the API chose the points, the bins, the colours and the axes (api.web2py.density)
     axes = graph_data['axes']
     outputs = graph_data['outputs']
