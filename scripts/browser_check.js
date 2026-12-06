@@ -13,7 +13,7 @@ const results = [];
 function ok(name, pass, detail = '') { results.push({ name, pass, detail }); console.log((pass ? 'ok   ' : 'FAIL ') + name + (detail ? '  ' + detail : '')); }
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox', '--disable-gpu'] });
-  const context = await browser.newContext({ viewport: { width: 1400, height: 1100 } });
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1100 }, acceptDownloads: true });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -45,6 +45,18 @@ function ok(name, pass, detail = '') { results.push({ name, pass, detail }); con
     // back to the default so the session does not carry the filter to the next page
     await page.click('#filter1_1-dropdown'); await page.click('#filter1_1-none'); await settled();
     await page.click('#xaxis1-dropdown'); await page.click('#xaxis1-Fe').catch(async () => { await page.click('text=/^Fe$/'); }); await settled();
+  }
+
+  // the camera button saves the plot under the plot's title (Plotly names the file after it): the Density Map
+  // had no title and saved "newplot.png" (issue #56)
+  for (const name of ['launch', 'density']) {
+    await page.goto(`${base}/hypatia/default/${name}`); await settled();
+    await page.hover('.plotly-graph-div');
+    const download = page.waitForEvent('download', { timeout: 15000 }).catch(() => null);
+    await page.click('.modebar-btn[data-title^="Download"]', { timeout: 5000 }).catch(() => {});
+    const file = await download;
+    const filename = file ? file.suggestedFilename() : '(no download)';
+    ok(`${name}: saved image named after the title`, /^\d+-stars-selected\.png$/.test(filename), filename);
   }
 
   // the table under the Scatter plot: the References toggle, the hover popover, the catalogs select2

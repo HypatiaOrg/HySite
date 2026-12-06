@@ -230,10 +230,20 @@ def plot_title(text: str) -> dict:
     return dict(text=text, xref='paper', x=0, xanchor='left')
 
 
-def citation() -> dict:
-    """The "Hypatia Catalog <date>" note in the bottom left corner."""
+def selection_title(star_count: int | None, planet_count: int | None) -> str:
+    """The plot's title, "N stars selected" (or planets from stars); it is also the file name Plotly gives the
+    saved image, which is why the Density Map needs one too (issue #56)."""
+    if planet_count is not None:
+        return f'{planet_count} planets selected from {star_count} stars'
+    return f'{star_count} stars selected'
+
+
+def citation(y_shift: int = 10) -> dict:
+    """The "Hypatia Catalog <date>" note in the bottom left corner: y_shift pixels above the bottom of the plot
+    area, or below it when negative (the Density Map puts it under its colour bar, since every part of its
+    plot area is a coloured bin)."""
     return dict(text='Hypatia Catalog ' + datetime.now().strftime('%Y-%m-%d'), xref='paper', yref='paper',
-                x=0, y=0, xanchor='left', yanchor='bottom', xshift=10, yshift=10, showarrow=False, opacity=0.5)
+                x=0, y=0, xanchor='left', yanchor='bottom', xshift=10, yshift=y_shift, showarrow=False, opacity=0.5)
 
 
 def figure_html(fig: go.Figure, div_id: str, hover_labels: dict[str, str] | None = None, **layout) -> str:
@@ -300,11 +310,7 @@ def create_plotly_scatter(name: list[str],
     if show_hist:
         add_marginal_histograms(fig, [dict(x=xaxis, y=yaxis, color=HYPATIA_PURPLE, name='Stars')], bins,
                                 x_type, y_type, do_gridlines)
-    if planet_count is not None:
-        title = f'{planet_count} planets selected from {star_count} stars'
-    else:
-        title = f'{star_count} stars selected'
-    fig.update_layout(title=plot_title(title), annotations=[citation()])
+    fig.update_layout(title=plot_title(selection_title(star_count, planet_count)), annotations=[citation()])
     return figure_html(fig, div_id='scatter-plot', hover_labels=labels), {'xaxis': x_type, 'yaxis': y_type}
 
 
@@ -436,10 +442,11 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
                           do_xlog: bool = False, do_ylog: bool = False,
                           xaxisinv: bool = False, yaxisinv: bool = False,
                           do_gridlines: bool = False, show_xyhist: bool = True,
+                          star_count: int = None, planet_count: int = None,
                           ) -> str:
     """The density map: a heat map of the points, with histograms along the axes when wanted. The API
     decided the points, the bins (start, end and size of each axis), the colours and the axes
-    (api.web2py.density)."""
+    (api.web2py.density). The title and the "Hypatia Catalog <date>" note are the other plots' (issue #56)."""
     # if there is no data, then return a message
     if not xaxis or not x_bins or not y_bins:
         return 'No data points to display'
@@ -488,7 +495,8 @@ def create_plotly_density(xaxis: list[float], yaxis: list[float],
         fig = go.Figure(heatmap)
         fig.update_xaxes(title_text=x_label, **density_axis(x_type, xaxisinv, linewidth=2))
         fig.update_yaxes(title_text=y_label, **density_axis(y_type, yaxisinv, linewidth=2))
-    # the figure's own layout over the shared one: a tinted plot area, room under the x axis for the colour bar
-    # and its title
+    # the figure's own layout over the shared one: a tinted plot area, room under the x axis for the colour bar,
+    # its title and, under those, the "Hypatia Catalog <date>" note (on the heat map it would sit on a bin)
     return figure_html(fig, div_id='density-plot', plot_bgcolor='#E5ECF6', bargap=0.05, showlegend=False,
+                       title=plot_title(selection_title(star_count, planet_count)), annotations=[citation(y_shift=-128)],
                        margin=dict(l=PLOT_MARGIN_LEFT, r=30, t=50, b=140))

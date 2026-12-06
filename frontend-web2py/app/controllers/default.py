@@ -248,6 +248,8 @@ def graph_density():
                                 histogram_color=graph_data['histogram_color'],
                                 do_gridlines=settings['gridlines'],
                                 show_xyhist=graph_data['show_xyhist'],
+                                star_count=graph_data.get('star_count', None),
+                                planet_count=graph_data.get('planet_count', None),
                                 **axis_args(axes, 'xy'))
     response.view = PLOT_FRAGMENT_VIEW
     return dict(div=div, warnings=warnings, sizes=sizes, container='density')
