@@ -96,9 +96,10 @@ CHECKS = [
      {"xhist_bin_size": "error", "yhist_bin_size": "0.05", "color_palette": "Viridis", "toggle_vars": "show_xyhist"}),
     # the "error" rule with a menu choice that has no error (Spectral Type): the fragment shows the API's warning
     # next to the bin size box (the API binned by the standard deviation instead); then the default axis and rule
-    # again (settings stay in the session)
-    ("/hypatia/default/graph_density.load", "Please plot Spectral Type Number",
-     {"xaxis1": "sptype", "xaxis2": "H", "xhist_bin_size": "error"}),
+    # again (settings stay in the session). The axis changes first, on its own, since a changed axis empties its
+    # bin size box, and the keyword is typed after, as on the page
+    ("/hypatia/default/graph_density.load", "plotly-graph-div", {"xaxis1": "sptype", "xaxis2": "H"}),
+    ("/hypatia/default/graph_density.load", "Please plot Spectral Type Number", {"xhist_bin_size": "error"}),
     ("/hypatia/default/graph_density.load", "plotly-graph-div",
      {"xaxis1": "Fe", "xaxis2": "H", "xhist_bin_size": "", "yhist_bin_size": ""}),
     ("/hypatia/default/targets", "Hypatia Catalog"),
@@ -120,6 +121,15 @@ CHECKS = [
      {"xaxis1": "Fe", "xaxis2": "H", "toggle_vars": "show_scatter_hist,xaxislog"}),
     ("/hypatia/default/table", "<table"),
     ("/hypatia/default/table.load", "<table"),
+    # a bin size typed for one parameter is put back to the default when that axis changes (the science team's
+    # request, issue #56): the fragment's "sizes" tell the page to empty the x box, and the y box keeps its width
+    ("/hypatia/default/graph_density.load", "plotly-graph-div",
+     {"xaxis1": "Fe", "xaxis2": "H", "yaxis1": "Si", "yaxis2": "H", "xhist_bin_size": "0.2", "yhist_bin_size": "0.3"}),
+    ("/hypatia/default/graph_density.load", '"xhist_bin_size": ""',
+     {"xaxis1": "teff", "xaxis2": "H", "yaxis1": "Si", "yaxis2": "H", "xhist_bin_size": "0.2", "yhist_bin_size": "0.3"}),
+    ("/hypatia/default/density", 'value="0.3"'),
+    ("/hypatia/default/graph_density.load", "plotly-graph-div",
+     {"xaxis1": "Fe", "xaxis2": "H", "xhist_bin_size": "", "yhist_bin_size": ""}),
     ("/hypatia/default/help", "GETTING STARTED"),
     # the Help page links the two GitHub issue forms (.github/ISSUE_TEMPLATE)
     ("/hypatia/default/help", mentions("issues/new?template=bug_report.yml", "issues/new?template=feature_request.yml")),
