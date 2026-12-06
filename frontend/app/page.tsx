@@ -24,7 +24,10 @@ export default async function Home() {
     }
     return (
         <div className={inter.className}>
-            <div className="px-8 bg-radial-[at_50%_75%] from-yellow-400 via-yellow-200 to-hypurple to-90%">
+            {/* -mt-5 undoes the menu bar's 20px bottom margin (components/Menu.tsx, Bootstrap's .navbar), which
+                every other page keeps: the web2py home page's own layout sets the navbar's margin-bottom to 0 so
+                its jumbotron meets the bar, and this hero does the same */}
+            <div className="-mt-5 px-8 bg-radial-[at_50%_75%] from-yellow-400 via-yellow-200 to-hypurple to-90%">
                 <div className="max-w-6xl mx-auto py-4 w-full md:flex flex-row md:items-center gap-20">
                     <div className="flex flex-row justify-center items-center">
                         <Image src={hypatiaLogo} width="350" height="350" alt="Hypatia Catalog Logo" />
