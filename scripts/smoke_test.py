@@ -105,6 +105,15 @@ def zero_color_check(body: str) -> str | None:
     return None
 
 
+def same_axis_style(body: str) -> str | None:
+    """The Density Map's data axes carry no tick length or line width of their own: they draw as the Scatter
+    plot's axes, so the tick labels of the three plots lie on the same pixels (2026-12-06)."""
+    for own in ('"ticklen"', '"tickwidth"', '"linewidth"'):
+        if own in body:
+            return f'the density figure sets {own} on an axis, which moves its tick labels off the scatter plot\'s'
+    return None
+
+
 def hist_check(body: str) -> str | None:
     """A check that a v2 data response in histogram mode is the histogram the API page describes: a count, the
     x axis label, and the three arrays, with one more edge than there are bins."""
@@ -243,6 +252,7 @@ WEB2PY_CHECKS = [
     # the map's area is filled under the bins with the colour of a bin with no stars (HyPurple's first colour),
     # so the map fills the view beyond the bins without a border (2026-12-06)
     ("/hypatia/default/graph_density.load", '"fillcolor":"#4e11b7"'),
+    ("/hypatia/default/graph_density.load", same_axis_style),
     ("/hypatia/default/graph_density.load", "plotly-graph-div",
      {"xhist_bin_size": "error", "yhist_bin_size": "0.05", "color_palette": "Viridis", "toggle_vars": "show_xyhist"}),
     # the "error" rule with a menu choice that has no error (Spectral Type): the fragment shows the API's warning

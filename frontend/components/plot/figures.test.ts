@@ -281,6 +281,25 @@ describe("the density figure", () => {
         // the API names the colour; an older API's answer falls back to the histograms' colour
         expect(fill(densityFigure({...data, zero_color: "#000000"}, false)!)).toBe("#000000");
     });
+    test("draws its axes' ticks and lines as the scatter plot does, so the tick labels lie on the same pixels (2026-12-06)", () => {
+        // the scatter plot's axes; the map's are framed on all four sides besides
+        const scatter = scatterFigure({
+            outputs: data.outputs, labels: {}, axes: data.axes, star_count: 3, planet_count: null, is_loggable: {},
+        }, false)!;
+        const sameStyle = (axis: Record<string, unknown>, other: Record<string, unknown>) => {
+            for (const key of ["ticks", "ticklen", "tickwidth", "linewidth", "showline", "linecolor", "tickfont", "automargin"]) {
+                expect(axis[key]).toEqual(other[key]);
+            }
+            expect(axis.ticklen).toBeUndefined();   // Plotly's 5 px, not the 6 px the map once had
+            expect(axis.linewidth).toBeUndefined();   // Plotly's 1 px, not the 2 px frame
+            expect((axis.title as {standoff: number}).standoff).toBe(15);
+        };
+        for (const figure of [densityFigure(data, false)!, densityFigure({...data, show_xyhist: true}, false)!]) {
+            sameStyle(figure.layout.xaxis as Record<string, unknown>, scatter.layout.xaxis as Record<string, unknown>);
+            sameStyle(figure.layout.yaxis as Record<string, unknown>, scatter.layout.yaxis as Record<string, unknown>);
+            expect(figure.layout.xaxis?.mirror).toBe(true);
+        }
+    });
     test("drawn smaller, the colour bar keeps its distance under the plot area in pixels", () => {
         const bar = (scale: number) =>
             (densityFigure(data, false, scale)!.data[0] as {colorbar: {y: number}}).colorbar.y;
