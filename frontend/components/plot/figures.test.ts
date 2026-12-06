@@ -11,6 +11,7 @@ import {
     PLOT_MARGIN_LEFT,
     COLORBAR_SIDE,
     hasColorAxis,
+    countAxisStyle,
     type Figure,
 } from "@/components/plot/figures";
 import type {DensityData, TargetsData} from "@/lib/plotTypes";
@@ -270,6 +271,8 @@ describe("the density figure", () => {
         };
         for (const figure of [densityFigure(data, true)!, densityFigure({...data, show_xyhist: true}, true)!]) {
             expect(fill(figure)).toBe("#4e11b7");
+            // the histogram strips white, as the other plots' (the owner's choice, 2026-12-06)
+            expect(figure.layout.plot_bgcolor).toBe("white");
             expect(figure.layout.xaxis?.showgrid).toBe(false);
             expect(figure.layout.yaxis?.showgrid).toBe(false);
             expect(figure.layout.xaxis?.zeroline).toBe(false);
@@ -277,6 +280,11 @@ describe("the density figure", () => {
             const heatmap = figure.data.find((t) => t.type === "histogram2d") as {zmin: number; zauto: boolean};
             expect(heatmap.zmin).toBe(0);
             expect(heatmap.zauto).toBe(false);
+        }
+        // the strips' count axes as the other plots' strips: a black line, ticks outside, no zoom
+        const strips = densityFigure({...data, show_xyhist: true}, true)!.layout as Record<string, Record<string, unknown>>;
+        for (const axis of [strips.yaxis2, strips.xaxis2]) {
+            expect(axis).toMatchObject(countAxisStyle(true));   // this figure is drawn with gridlines on
         }
         // the API names the colour; an older API's answer falls back to the histograms' colour
         expect(fill(densityFigure({...data, zero_color: "#000000"}, false)!)).toBe("#000000");

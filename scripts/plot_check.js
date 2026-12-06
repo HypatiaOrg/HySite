@@ -70,8 +70,13 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
              background: (plot._fullLayout.shapes.find((s) => s.xref === 'x domain' && s.yref === 'y domain') || {}).fillcolor,
              zeroColor: plot._fullData.find((t) => t.type === 'histogram2d').colorscale[0][1],
              gridlines: [plot._fullLayout.xaxis.showgrid, plot._fullLayout.yaxis.showgrid,
-                         plot._fullLayout.xaxis.zeroline, plot._fullLayout.yaxis.zeroline] };
+                         plot._fullLayout.xaxis.zeroline, plot._fullLayout.yaxis.zeroline],
+             plotBackground: plot._fullLayout.plot_bgcolor,
+             strips: ['yaxis2', 'xaxis2'].map((a) => plot._fullLayout[a] && [plot._fullLayout[a].showline, plot._fullLayout[a].ticks]) };
   })()`);
+  ok(`${frontend}: the histogram strips are white, as the other plots' (2026-12-06)`, density.plotBackground === 'white', density.plotBackground);
+  ok(`${frontend}: the strips' count axes have a line and outside ticks, as the other plots' (2026-12-06)`,
+    density.strips.every((s) => !s || (s[0] === true && s[1] === 'outside')), JSON.stringify(density.strips));
   ok(`${frontend}: the map's area is filled with the colour of a bin with no stars, so the map fills the view (2026-12-06)`,
     density.background === density.zeroColor, JSON.stringify({ background: density.background, zeroColor: density.zeroColor }));
   ok(`${frontend}: no gridlines or zero lines over the map`, density.gridlines.every((g) => g === false), JSON.stringify(density.gridlines));

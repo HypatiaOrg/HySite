@@ -165,6 +165,14 @@ def zero_fill(body: str) -> str | None:
     shapes = [s for s in layout.get('shapes', []) if s.get('xref') == 'x domain' and s.get('yref') == 'y domain']
     if not shapes or shapes[0].get('fillcolor') != first or shapes[0].get('layer') != 'below':
         return f"no rectangle under the map in the scale's first colour {first!r}: {shapes!r}"
+    # the histogram strips white, as the other plots' (the owner's choice, 2026-12-06)
+    if layout.get('plot_bgcolor') != 'white':
+        return f"plot background {layout.get('plot_bgcolor')!r}, not white"
+    # and their count axes drawn as the other plots' strips: a black line with the ticks outside
+    for name in ('yaxis2', 'xaxis2'):
+        axis = layout.get(name)
+        if axis and (axis.get('showline') is not True or axis.get('ticks') != 'outside'):
+            return f'{name} is not drawn as the other plots\' strips: {axis!r}'
     return None
 
 
