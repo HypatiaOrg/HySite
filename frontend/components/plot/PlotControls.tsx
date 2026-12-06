@@ -73,7 +73,10 @@ export default function PlotControls({kind, schema, settings, bins, axisTypes, o
 
     return (
         <form
-            className="plot-controls text-sm max-w-full max-sm:!ml-0"
+            // relative: the form sits 5 px up under the plot, whose container Plotly positions, and a
+            // positioned box paints over a plain one whatever their order; positioned too, the form comes
+            // out on top, and the checkbox is not clipped (2026-12-06)
+            className="plot-controls relative text-sm max-w-full max-sm:!ml-0"
             style={{marginLeft: PLOT_MARGIN_LEFT, marginTop: -5, marginBottom: 20}}
             onSubmit={(event) => event.preventDefault()}
         >
