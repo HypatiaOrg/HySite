@@ -65,6 +65,29 @@ def axes_check(*axes: str, stars: int | None = None, named: str | None = None):
     return problem
 
 
+def ranges_check(body: str) -> str | None:
+    """A check that a frontend plot response (scatter, targets, density) carries, for its x and y axes, the plotted
+    range the API decided: two numbers around the axis's values, padded by a tenth of their spread on each side
+    (website_settings.AXIS_RANGE_MARGIN), and the axis type. The same rule over the same stars gives the three
+    plots the same view (2026-12-06)."""
+    data = json.loads(body)
+    axes, outputs = data.get("axes") or {}, data.get("outputs") or {}
+    for axis in ("xaxis", "yaxis"):
+        plotted, axis_type = (axes.get(axis) or {}).get("range"), (axes.get(axis) or {}).get("type")
+        values = [value for value in outputs.get(axis) or [] if isinstance(value, (int, float))]
+        if not values:
+            return f"no values on {axis}"
+        if not (isinstance(plotted, list) and len(plotted) == 2 and all(isinstance(v, (int, float)) for v in plotted)):
+            return f"{axis} range {plotted!r}"
+        if axis_type != "linear":
+            return f"{axis} type {axis_type!r}"
+        low, high = min(values), max(values)
+        pad = 0.1 * (high - low)
+        if abs(plotted[0] - (low - pad)) > 1e-6 or abs(plotted[1] - (high + pad)) > 1e-6:
+            return f"{axis} range {plotted} for values {low} to {high}"
+    return None
+
+
 def hist_check(body: str) -> str | None:
     """A check that a v2 data response in histogram mode is the histogram the API page describes: a count, the
     x axis label, and the three arrays, with one more edge than there are bins."""
@@ -203,6 +226,10 @@ CHECKS = [
     ("/hypatia/api/web2py/table/?elements=Fe&elements=C", "json"),
     # the frontend API's density data (api.web2py.density): the points, the bins of each axis, the colours
     ("/hypatia/api/frontend/density/?xaxis1=Fe&yaxis1=Si", "json"),
+    # the three plots' endpoints carry the plotted range of each axis, by one rule, so the plots share one view
+    ("/hypatia/api/frontend/scatter/?xaxis1=Fe&yaxis1=Si", ranges_check),
+    ("/hypatia/api/frontend/targets/?xaxis1=Fe&yaxis1=Si", ranges_check),
+    ("/hypatia/api/frontend/density/?xaxis1=Fe&yaxis1=Si", ranges_check),
     ("/hypatia/api/frontend/hist/?xaxis1=Fe&hist_bin_size=error", "json"),
     # a stellar parameter's "error" bins from the hand-set table (api.web2py.density.PARAMETER_ERRORS: 150 K; the bin
     # count cap, MAX_BINS, would only widen them over a 30,000 K range), and for a menu choice without an error (Disk)
