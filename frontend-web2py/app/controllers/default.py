@@ -45,8 +45,9 @@ def api():
     return dict()
 
 
-def init_session(is_targets: bool = False):
-    # add default values for missing session variables
+def fill_session_defaults():
+    """Every setting the API's settings model names gets its default in the session where it has no value yet
+    (a first visit, or a session from before a setting existed), and tablecols becomes the list the pages use."""
     for var_name, default_val in session_defaults_launch.items():
         session_value = session.__getattr__(var_name)
         if session_value is None:
@@ -54,6 +55,10 @@ def init_session(is_targets: bool = False):
     # splitting of strings into lists
     if isinstance(session.tablecols, str):
         session.tablecols = session.tablecols.split(',')
+
+
+def init_session(is_targets: bool = False):
+    fill_session_defaults()
     # function argumnents
     session['is_targets'] = is_targets
 
@@ -251,6 +256,9 @@ def graph_density():
 def table():
     """The data table page component and its downloads. The table itself is built by the API
     (backend/api/web2py/table.py); this function keeps the session and renders what comes back."""
+    # a session that no plot page has set up yet (a direct request for the table page, or a bookmark) has no
+    # settings, and tablecols was None here: the page answered with an internal error (found 2026-12-05)
+    fill_session_defaults()
     # set new session values from the request; only known settings are kept
     all_request_vars = set(request.vars.keys())
     for key in all_request_vars & session_request_vars:
