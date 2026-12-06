@@ -184,6 +184,8 @@ WEB2PY_CHECKS = [
     ("/hypatia/default/table", "<table"),
     ("/hypatia/default/table.load", "<table"),
     ("/hypatia/default/help", "GETTING STARTED"),
+    # the Help page links the two GitHub issue forms (.github/ISSUE_TEMPLATE)
+    ("/hypatia/default/help", mentions("issues/new?template=bug_report.yml", "issues/new?template=feature_request.yml")),
     ("/hypatia/default/about", "ABOUT DATA AND HYPATIA"),
     ("/hypatia/default/credits", "ACKNOWLEDGMENTS"),
     ("/hypatia/default/nea", "NASA Exoplanet Archive"),
