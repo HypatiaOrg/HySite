@@ -115,9 +115,7 @@ export default async function Home() {
                 </p>
             </div>
             <div>
-                <div className="relative h-[28rem] w-full">
-                    <AbundancesHist />
-                </div>
+                <AbundancesHist />
                 <div className={homeGrid}>
                     <p className="text-hyblue bg-hypurple col-span-14 col-start-2 indent-12 pt-2 pl-6 pr-6 pl:4">
                         Number of stars for which each element abundance has been measured as of June 2022. Every star
