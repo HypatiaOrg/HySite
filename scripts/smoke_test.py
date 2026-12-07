@@ -318,6 +318,11 @@ CHECKS = [
     ("/hypatia/api/frontend/density/?xaxis1=notaparam", 400),
     ("/hypatia/api/frontend/hist/?xaxis1=notaparam", 400),
     ("/hypatia/api/web2py/table/?requested_elements=notaparam", 400),
+    # a sort field that is not a column of the table is a 400 as well, on both forms of the table (a 500 until
+    # 2026-12-07); sorting by a column still works
+    ("/hypatia/api/web2py/table/?tablecols=stellar&sort=nonexistent", (400, "text/plain")),
+    ("/hypatia/api/web2py/table/?requested_stellar_params=teff&sort=nonexistent", (400, "text/plain")),
+    ("/hypatia/api/web2py/table/?tablecols=stellar&sort=teff&reverse=true", "json"),
     # the composition endpoint's 400s are plain text: a message that quoted the request was served as HTML (a
     # reflected XSS until 2026-12-07); an element it does not know is a 400 too, not a 500
     (f"/hypatia/api/v2/composition/?name={urllib.request.quote(TEST_STAR)}&element=Fe", "json"),
