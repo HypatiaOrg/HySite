@@ -7,6 +7,7 @@ from hypatia.configs.website_settings import (STELLAR_MENU, PLANET_MENU, PLANET_
                                               DEFAULT_TABLE_COLUMNS)
 from api.db import summary_doc, hypatia_db, number_of_catalogs
 from hypatia.pipeline.star.aggregation import string_names_types
+from hypatia.tools.exceptions import UnknownParameter
 from hypatia.elements import ElementID, RatioID, hydrogen_id, element_rank
 from api.v2.data_process import (get_norm_key, get_catalog_summary, total_stars, total_abundance_count,
                                  available_wds_stars, available_nea_names, available_elements_v2, normalizations_v2)
@@ -154,11 +155,6 @@ class ParameterFilters:
             if filter_low is not None or filter_high is not None:
                 self.filter_low = float(filter_low)
                 self.filter_high = float(filter_high)
-
-
-class UnknownParameter(ValueError):
-    """A parameter name in a request that the catalog does not know. The API views answer it with a 400 and this
-    message, where an element parser's KeyError made a 500 (2026-12-07)."""
 
 
 def parse_element(name: str) -> ElementID:
