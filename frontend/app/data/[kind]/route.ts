@@ -33,6 +33,14 @@ export async function POST(request: NextRequest, context: {params: Promise<{kind
     const upstream = PLOT_KINDS.has(kind)
         ? await fetch(url + "?" + form.toString(), {cache: "no-store"})
         : await fetch(url, {method: "POST", body: form, cache: "no-store"});
+    // an API failure is not forwarded: with DEBUG on, Django's answer is its technical 500 page (a traceback,
+    // every setting's value, the routes), which the page would otherwise hand to anyone who sent a bad request
+    // (deployment security review, 2026-12-07). The status and the first line go to the server log instead.
+    if (upstream.status >= 500) {
+        const text = await upstream.text();
+        console.error(`The API answered ${upstream.status} to ${kind}: ${text.split("\n", 1)[0].slice(0, 200)}`);
+        return new Response("The API could not answer the request", {status: 502});
+    }
     const headers = new Headers({"Content-Type": upstream.headers.get("Content-Type") ?? "application/json"});
     // a table download comes back as the file it is
     const disposition = upstream.headers.get("Content-Disposition");

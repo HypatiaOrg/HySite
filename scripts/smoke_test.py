@@ -264,6 +264,9 @@ NEXT_CHECKS = [
     ("/data/table", "star_id", {"tablecols": "names,Fe,C"}),
     # the route handler refuses a body that is not an object (it answered 500 to null until 2026-12-07)
     ("/data/scatter", 400, "null"), ("/data/scatter", 400, "[1]"), ("/data/scatter", 400, "not json"),
+    # the API's 400 and its message come through the route handler as plain text (its 5xx answers do not, since
+    # 2026-12-07: route.test.ts stands the API in for that; an API failure cannot be asked for from here)
+    ("/data/scatter", (400, "text/plain"), {"xaxis1": "notaparam"}),
     # the density data: the defaults, then its own settings changed (bin sizes by keyword and by number,
     # another colour scale, the marginal histograms off)
     ("/data/density", "json", {"xaxis1": "Fe", "yaxis1": "Si", "show_xyhist": "true"}),
