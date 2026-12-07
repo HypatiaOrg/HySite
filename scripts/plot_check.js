@@ -135,6 +135,36 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
   }
   ok(`${frontend}: the data area is 650 by 509 px`, first.area[2] === 650 && first.area[3] === 509, JSON.stringify(first.area));
 
+  // the hover labels with the histogram strips shown: the cursor on the first star's point brings up its name
+  // (the Next.js labels threw on the strips' traces, and looked for the points 143 px too high, until 2026-12-07)
+  await page.goto(base + pages[frontend].scatter, { waitUntil: 'networkidle' });
+  await drawn();
+  if (!(await page.isChecked('#' + histToggle.scatter))) { await page.click('#' + histToggle.scatter); await page.waitForTimeout(2500); await drawn(); }
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  const star = await page.evaluate(() => {
+    const plot = document.querySelector('.js-plotly-plot, .plotly-graph-div');
+    const fl = plot._fullLayout, box = plot.getBoundingClientRect();
+    // the first star's values from the drawn trace, where Plotly has decoded the web2py page's base64 arrays
+    const c = plot.data.findIndex((t) => t.type === 'scattergl');
+    const points = plot._fullData[c];
+    if (c < 0 || !points.x || !points.x.length) return null;
+    return { name: plot.data[c].text[0], x: box.left + fl.xaxis._offset + fl.xaxis.d2p(points.x[0]),
+             y: box.top + fl.yaxis._offset + fl.yaxis.d2p(points.y[0]) };
+  });
+  let hovered = false;
+  if (star) {
+    await page.mouse.move(star.x - 40, star.y - 40);
+    await page.mouse.move(star.x, star.y);
+    await page.waitForTimeout(500);
+    hovered = await page.evaluate((name) => [...document.querySelectorAll('b')].some((b) => b.textContent === name && b.offsetParent !== null), star.name);
+    if (shots) await page.screenshot({ path: `${shots}/${frontend}-hover-strips.png` });
+  }
+  ok(`${frontend}: with the histogram strips shown, the cursor on a star brings up its label, with no script error`,
+    Boolean(star) && hovered && pageErrors.length === 0, JSON.stringify({ star, hovered, pageErrors: pageErrors.slice(0, 1) }));
+  await page.click('#' + histToggle.scatter);   // back as it was
+  await page.waitForTimeout(1500);
+
   // the scatter plot with a z axis: the colour bar beside the plot, as tall as the data area, its title inside the
   // figure; the data area as it was (2026-12-06). The web2py page takes the z axis from its menu, the Next.js
   // page from its URL
