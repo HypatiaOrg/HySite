@@ -175,15 +175,13 @@ def histogram_edges(values, requested: str | float | None, axis: tuple, selected
 def density_data(graph_data: dict, axis_mapping: dict, settings) -> dict:
     """
     The density page's data from a scatter response (api.web2py.views.get_graph_data): the points with a
-    value on both axes, the bins of each axis, the colour scale, the histograms toggle, and the axes with
-    the log decision made (a logarithmic axis needs every value positive).
+    value on both axes, the bins of each axis, the colour scale, the histograms toggle, and the axes as the
+    scatter response decided them, with the range and type the frontends draw (api.web2py.plots.axes_with_ranges;
+    the view asks for linear axes, so the map's are never logarithmic).
     """
     names, xaxis, yaxis = valid_points(graph_data['outputs'])
     axes = {axis: dict(axis_data) for axis, axis_data in graph_data['axes'].items()}
     bins = marginal_bins(xaxis, yaxis, axis_mapping, settings)
-    if len(xaxis):
-        axes['xaxis']['log'] = bool(axes['xaxis']['log'] and np.all(xaxis > 0))
-        axes['yaxis']['log'] = bool(axes['yaxis']['log'] and np.all(yaxis > 0))
     color_palette, scale, first_color = color_scale(settings.get('color_palette', None))
     return dict(
         labels=graph_data['labels'],
