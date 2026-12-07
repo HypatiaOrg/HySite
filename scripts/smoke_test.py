@@ -305,6 +305,15 @@ CHECKS = [
     (f"/hypatia/api/v2/star/?name={urllib.request.quote(TEST_STAR)}", "found"),
     # the data endpoint answers with the scatter plot's values when no mode is sent (the API page's own example),
     # so the y axis has to be there, and the z axis and an element-ratio denominator when asked for (issue #56)
+    # a parameter name the catalog does not know is answered with a 400 and a message (a 500 until 2026-12-07)
+    ("/hypatia/api/v2/data/?xaxis1=notaparam&yaxis1=Si", 400),
+    ("/hypatia/api/frontend/scatter/?xaxis1=notaparam", 400),
+    ("/hypatia/api/frontend/scatter/?xaxis1=Fe&xaxis2=notaparam", 400),
+    ("/hypatia/api/frontend/scatter/?filter1_1=notaparam&filter1_3=1", 400),
+    ("/hypatia/api/frontend/targets/?yaxis1=notaparam", 400),
+    ("/hypatia/api/frontend/density/?xaxis1=notaparam", 400),
+    ("/hypatia/api/frontend/hist/?xaxis1=notaparam", 400),
+    ("/hypatia/api/web2py/table/?requested_elements=notaparam", 400),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si", axes_check("xaxis", "yaxis")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Mg&yaxis2=Fe&zaxis1=teff", axes_check("xaxis", "yaxis", "zaxis")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si&mode=scatter", axes_check("xaxis", "yaxis")),
@@ -446,8 +455,11 @@ def fetch(url: str, data: dict | None = None) -> tuple[int, bytes]:
 
 
 def check(base_url: str, path: str, expect, data: dict | None = None) -> str | None:
-    """None if the check passes, otherwise what went wrong."""
+    """None if the check passes, otherwise what went wrong. expect is a substring of the body, "json" or
+    "found" for a JSON answer, a callable on the body, or the HTTP status an answer must have."""
     status, body = fetch(base_url + path, data)
+    if isinstance(expect, int):
+        return None if status == expect else f"HTTP {status}, not {expect}: {body[:200]!r}"
     if status != 200:
         return f"HTTP {status}: {body[:200]!r}"
     if callable(expect):
