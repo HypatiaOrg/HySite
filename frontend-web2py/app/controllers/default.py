@@ -193,13 +193,14 @@ def plot_settings() -> dict[str, str]:
 
 def axis_args(axes: dict, prefixes: str) -> dict:
     """The keyword arguments the figure functions take for the axes the API decided (api.web2py.plots,
-    axes_from_settings): each axis's label, log and inverse, for the axes named by prefixes ('xy', 'xyz')."""
-    args = {}
-    for prefix in prefixes:
-        axis = axes.get(f'{prefix}axis', {})
-        args[f'{prefix}_label'] = axis.get('label', None)
-        args[f'do_{prefix}log'] = axis.get('log', False)
-        args[f'{prefix}axisinv'] = axis.get('inverse', False)
+    axes_from_settings): each axis's label, for the axes named by prefixes ('xy', 'xyz'), and the colour (z)
+    axis's log and inverse, which the Scatter plot's colour scale takes. The x and y axes' log and inverse are
+    in their range and type, which the figures draw from the axes themselves (api.web2py.plots.axis_range), so
+    the figures no longer take them (2026-12-07)."""
+    args = {f'{prefix}_label': axes.get(f'{prefix}axis', {}).get('label', None) for prefix in prefixes}
+    if 'z' in prefixes:
+        zaxis = axes.get('zaxis', {})
+        args.update(do_zlog=zaxis.get('log', False), zaxisinv=zaxis.get('inverse', False))
     return args
 
 
