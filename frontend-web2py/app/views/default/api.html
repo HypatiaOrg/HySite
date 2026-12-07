@@ -584,7 +584,7 @@ Any star name on SIMBAD can be used.
 Spaces and letter case are ignored star names searches.
 However, if you want to use spaces, substitute '%20' for the space, which is the
 URL safe-version of the plus operator '+' to append the two components in the URL path.
-For example, 'HIP 32970' should be 'HIP%2012345'.
+For example, 'HIP 32970' should be 'HIP%2032970'.
 
 GET <a href="/hypatia/api/v2/composition/?name=HIP62875&element=fe&solarnorm=asplund09">https://hypatiacatalog.com/hypatia/api/v2/composition/?name=HIP62875&element=fe&solarnorm=asplund09</a>
 
@@ -701,11 +701,11 @@ Result:
             <br/>
             <b>Note:</b> If you are using the Python requests package, multiple sets of elements, stars and solar normalizations are defined using arrays like this:
             <pre>
-params = {"name": [HIP 32970, HIP 32970], "element": ["fe","ca"], "solarnorm": ["asp05","asp05"]}
+params = {"name": ["HIP 32970", "HIP 32970"], "element": ["fe", "ca"], "solarnorm": ["asp05", "asp05"]}
             </pre>
             You may omit the solar normalization, in which case Lodders et al. 2009 is assumed:
             <pre>
-params = {"name": [HIP 32970, HIP 32970],, "element": ["fe","ca"]}
+params = {"name": ["HIP 32970", "HIP 32970"], "element": ["fe", "ca"]}
             </pre>
             <br/><br/>
         </dd>
