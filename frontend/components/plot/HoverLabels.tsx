@@ -5,7 +5,8 @@
 // figure has hovermode off and this searches the traces' arrays instead, once per animation frame.
 import React, {useEffect, useRef, useState} from "react";
 import type {PlotlyHTMLElement} from "plotly.js";
-import {plotArea, traces, traceVisible} from "@/components/plot/plotlyInternals";
+import type {Trace} from "@/components/plot/plotlyInternals";
+import {isPoints, plotArea, traces, traceVisible} from "@/components/plot/plotlyInternals";
 
 const MAX_LABELS = 25;
 const RADIUS = 4; // pixels: a marker's radius (size 8)
@@ -37,8 +38,9 @@ export default function HoverLabels({plot, labels}: {plot: PlotlyHTMLElement | n
             const data = traces(plot);
             const found: Array<[number, number, number]> = [];
             for (let c = 0; c < data.length; c++) {
-                if (!traceVisible(plot, c)) continue; // hidden from the legend
                 const trace = data[c];
+                if (!isPoints(trace)) continue; // the histogram strips' bars are not stars (found 2026-12-07)
+                if (!traceVisible(plot, c)) continue; // hidden from the legend
                 for (let i = 0; i < trace.x.length; i++) {
                     const dx = area.xaxis.d2p(trace.x[i]) - px,
                         dy = area.yaxis.d2p(trace.y[i]) - py,
@@ -52,7 +54,7 @@ export default function HoverLabels({plot, labels}: {plot: PlotlyHTMLElement | n
             }
             found.sort((a, b) => a[0] - b[0]);
             const items = found.slice(0, MAX_LABELS).map(([, c, i]) => {
-                const trace = data[c];
+                const trace = data[c] as Trace & {x: ArrayLike<number>; y: ArrayLike<number>};
                 let text = `${labels.x} = ${Number(trace.x[i]).toFixed(2)}, ${labels.y} = ${Number(trace.y[i]).toFixed(2)}`;
                 if (trace.customdata && labels.z) text += `, ${labels.z} = ${Number(trace.customdata[i]).toFixed(2)}`;
                 return {name: trace.text?.[i] ?? "", text};
