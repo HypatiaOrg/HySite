@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import urllib.parse
 import urllib.request
@@ -104,6 +105,11 @@ def is_true_string(value: str) -> bool:
 
 
 def build_periodic_table(table_id='pt', show_species: bool = False, allow_h: bool = False):
+    """The periodic table of buttons for a menu. table_id goes into the buttons' ids, classes and onclick
+    handlers as it is: dropdown() only accepts the ids the pages use, and this refuses anything but a plain
+    word in case another caller is added (security review, 2026-12-07)."""
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', table_id):
+        raise ValueError(f'The table id {table_id!r} is not a plain word')
     supported_elements = list(h_appended_names)
     supported_elements_set = set(h_appended_names_set)
     if allow_h:

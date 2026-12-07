@@ -2,6 +2,7 @@ from itertools import product
 
 from hypatia.sources.simbad.db import indexed_name_types
 from hypatia.elements import element_rank, ElementID, RatioID
+from hypatia.tools.exceptions import UnknownParameter
 
 
 str_to_float_fields = {'sptype', 'disk'}
@@ -497,6 +498,10 @@ def frontend_pipeline(db_formatted_names: list[str] = None,
             for element_name in sorted(elements_returned, key=element_rank):
                 return_doc[f'{element_name}_catalogs'] = 1
     if sort_field:
+        # the sort field is a column the table returns; the API answers any other name with a 400 (a KeyError
+        # here was a 500 until 2026-12-07)
+        if sort_field not in return_doc:
+            raise UnknownParameter(f"'{sort_field}' is not a column of this table, so the table cannot be sorted by it")
         sort_location = return_doc[sort_field]
         if sort_location == 1:
             sort_location = f'${sort_field}'

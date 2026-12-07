@@ -220,6 +220,10 @@ CHECKS = [
     ("/hypatia/static/js/select2.min.js", "Select2 4.0.13"),
     ("/hypatia/static/css/select2.min.css", ".select2-container"),
     ("/hypatia/default/graph.load", "plotly-graph-div"),
+    # a parameter menu is served for the ids the pages use, with the id in its buttons as it is; any other id is
+    # refused, since it went into the markup unescaped (a reflected XSS until 2026-12-07)
+    ("/hypatia/default/dropdown.load?id=xaxis&value1=Fe&value2=H", "id='xaxis1-Fe'"),
+    ("/hypatia/default/dropdown.load?id=%27%3E%3Cb%3Ex%3C%2Fb%3E&value1=Fe&value2=H", 400),
     # the axis labels are drawn at the size the Bokeh plots used (once shipped at 2 pixels: invisible)
     ("/hypatia/default/graph.load", tick_font_size),
     ("/hypatia/default/hist", "Hypatia Catalog"),
@@ -314,6 +318,18 @@ CHECKS = [
     ("/hypatia/api/frontend/density/?xaxis1=notaparam", 400),
     ("/hypatia/api/frontend/hist/?xaxis1=notaparam", 400),
     ("/hypatia/api/web2py/table/?requested_elements=notaparam", 400),
+    # a sort field that is not a column of the table is a 400 as well, on both forms of the table (a 500 until
+    # 2026-12-07); sorting by a column still works
+    ("/hypatia/api/web2py/table/?tablecols=stellar&sort=nonexistent", (400, "text/plain")),
+    ("/hypatia/api/web2py/table/?requested_stellar_params=teff&sort=nonexistent", (400, "text/plain")),
+    ("/hypatia/api/web2py/table/?tablecols=stellar&sort=teff&reverse=true", "json"),
+    # the composition endpoint's 400s are plain text: a message that quoted the request was served as HTML (a
+    # reflected XSS until 2026-12-07); an element it does not know is a 400 too, not a 500
+    (f"/hypatia/api/v2/composition/?name={urllib.request.quote(TEST_STAR)}&element=Fe", "json"),
+    ("/hypatia/api/v2/composition/?name=HIP1&element=Fe&solarnorm=%3Cb%3Ex%3C%2Fb%3E", (400, "text/plain")),
+    ("/hypatia/api/v2/composition/?name=HIP1&element=%3Cb%3Ex%3C%2Fb%3Eii", (400, "text/plain")),
+    ("/hypatia/api/v2/composition/?name=HIP1&element=Xx", (400, "text/plain")),
+    ("/hypatia/api/v2/composition/?name=HIP1", (400, "text/plain")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si", axes_check("xaxis", "yaxis")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Mg&yaxis2=Fe&zaxis1=teff", axes_check("xaxis", "yaxis", "zaxis")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si&mode=scatter", axes_check("xaxis", "yaxis")),
@@ -442,6 +458,12 @@ def new_session() -> None:
 
 
 def fetch(url: str, data: dict | None = None) -> tuple[int, bytes]:
+    status, _, body = fetch_response(url, data)
+    return status, body
+
+
+def fetch_response(url: str, data: dict | None = None) -> tuple[int, dict, bytes]:
+    """The status, the headers (lower-case names) and the body of the answer."""
     request = urllib.request.Request(url)
     if data is not None:
         request = urllib.request.Request(url, data=urllib.parse.urlencode(data, doseq=True).encode(), headers={
@@ -449,15 +471,20 @@ def fetch(url: str, data: dict | None = None) -> tuple[int, bytes]:
             "X-Requested-With": "XMLHttpRequest"})
     try:
         with opener.open(request, timeout=120) as response:
-            return response.status, response.read()
+            return response.status, {name.lower(): value for name, value in response.headers.items()}, response.read()
     except urllib.error.HTTPError as error:
-        return error.code, error.read()
+        return error.code, {name.lower(): value for name, value in error.headers.items()}, error.read()
 
 
 def check(base_url: str, path: str, expect, data: dict | None = None) -> str | None:
     """None if the check passes, otherwise what went wrong. expect is a substring of the body, "json" or
-    "found" for a JSON answer, a callable on the body, or the HTTP status an answer must have."""
-    status, body = fetch(base_url + path, data)
+    "found" for a JSON answer, a callable on the body, the HTTP status an answer must have, or a (status,
+    content type) pair: the status and the start of the Content-Type header."""
+    status, headers, body = fetch_response(base_url + path, data)
+    if isinstance(expect, tuple):
+        expect, content_type = expect
+        if not headers.get("content-type", "").startswith(content_type):
+            return f"Content-Type {headers.get('content-type')!r}, not {content_type!r}: {body[:200]!r}"
     if isinstance(expect, int):
         return None if status == expect else f"HTTP {status}, not {expect}: {body[:200]!r}"
     if status != 200:
