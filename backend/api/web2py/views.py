@@ -18,6 +18,13 @@ from api.web2py.data_process import (home_data, units_and_fields_v2, stellar_par
                                      )
 
 
+def bad_request(message: str) -> HttpResponse:
+    """A 400 with its message as plain text. Django's default content type is text/html, which made a message
+    that quoted the request a reflected XSS (the v2 composition endpoint, found by the deployment security
+    review of 2026-12-07); every 400 of the API goes through here."""
+    return HttpResponse(message, status=400, content_type='text/plain; charset=utf-8')
+
+
 def bad_request_for_unknown_parameter(view_method):
     """A view method answers a request naming a parameter the catalog does not know with a 400 and the message,
     as plain text, where the parser's error made a 500 (2026-12-07). The page menus only offer known names; a
@@ -27,7 +34,7 @@ def bad_request_for_unknown_parameter(view_method):
         try:
             return view_method(self, request, *args, **kwargs)
         except UnknownParameter as error:
-            return HttpResponse(str(error), status=400, content_type='text/plain; charset=utf-8')
+            return bad_request(str(error))
     return answer
 
 
