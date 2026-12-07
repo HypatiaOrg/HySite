@@ -460,12 +460,27 @@ def documentation_checks(frontend: str, base_url: str) -> list[tuple]:
                 problems.append(f"{address}: an entry without a status or the name asked for")
         return "; ".join(problems) if problems else None
 
+    def encoding_examples(body: str) -> str | None:
+        """Every "'name' should be 'encoded'" sentence encodes the name it names: the composition example once
+        said 'HIP 32970' should be 'HIP%2012345' (found by a code review, 2026-12-06). The Python examples'
+        name lists are quoted strings, as Python wants them."""
+        text = page_text(body)
+        problems = []
+        for name, encoded in re.findall(r"'([^']+)' should be '([^']+)'", text):
+            if encoded != urllib.parse.quote(name):
+                problems.append(f"'{name}' should be {urllib.parse.quote(name)!r}, the page says {encoded!r}")
+        for names in re.findall(r'"name": \[([^\]]*)\]', text):
+            if re.search(r'(^|,)\s*[^"\s]', names):
+                problems.append(f'an unquoted name in "name": [{names}]')
+        return "; ".join(problems) if problems else None
+
     help_page, about_page, api_page = (
         ("/help", "/about", "/api") if frontend == "next" else ("/hypatia/default/help", "/hypatia/default/about", "/hypatia/default/api"))
     return [
         (help_page, mentions(*help_words)),
         (about_page, mentions("mas/yr", "planetary radius", "planetary orbital inclination")),
         (api_page, api_examples_answer),
+        (api_page, encoding_examples),
     ]
 
 
