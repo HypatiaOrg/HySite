@@ -141,9 +141,9 @@ class ParameterFilters:
                 self.type = 'stellar'
             else:
                 self.type = 'element'
-                self.name = ElementID.from_str(name)
+                self.name = parse_element(name)
                 self.filter1 = self.name
-                divisor_element_id = ElementID.from_str(divisor_element)
+                divisor_element_id = parse_element(divisor_element)
                 if divisor_element_id != hydrogen_id:
                     self.divisor_element = str(divisor_element_id)
             if filter_low is not None and filter_low is not None:
@@ -156,6 +156,26 @@ class ParameterFilters:
                 self.filter_high = float(filter_high)
 
 
+class UnknownParameter(ValueError):
+    """A parameter name in a request that the catalog does not know. The API views answer it with a 400 and this
+    message, where an element parser's KeyError made a 500 (2026-12-07)."""
+
+
+def parse_element(name: str) -> ElementID:
+    """The element an axis, filter or table column names, or UnknownParameter: a name that is not a stellar or
+    planetary parameter is taken for an element, so this is where every unknown name ends up."""
+    try:
+        return ElementID.from_str(name)
+    except (KeyError, IndexError, ValueError):
+        raise UnknownParameter(f"'{name}' is not a parameter of the catalog: not a stellar or planetary parameter, "
+                               f"and not an element") from None
+
+
+def parse_ratio(numerator: str, denominator: str) -> RatioID:
+    """The element ratio of a numerator and a denominator name, or UnknownParameter for a name not known."""
+    return RatioID(numerator=parse_element(numerator), denominator=parse_element(denominator))
+
+
 def determine_param_type(param_name: str, denominator_element: str = None, is_graphed: bool = False
                          ) -> tuple[str, str | ElementID | RatioID]:
     if is_graphed and param_name in ranked_string_params.keys():
@@ -165,9 +185,9 @@ def determine_param_type(param_name: str, denominator_element: str = None, is_gr
     elif param_name in stellar_param_types_v2_set:
         return 'stellar', param_name
     elif denominator_element is not None and denominator_element != 'none' and denominator_element.lower() != 'h':
-        return 'element_ratio', RatioID.from_str(numerator_element=param_name, denominator_element=denominator_element)
+        return 'element_ratio', parse_ratio(param_name, denominator_element)
     else:
-        return 'element', ElementID.from_str(param_name)
+        return 'element', parse_element(param_name)
 
 
 class FilterForQuery:
@@ -368,7 +388,7 @@ def table_settings_from_request(settings: dict[str, any] | None) -> dict[str, an
     requested_elements = is_list_str(settings.get('requested_elements', None), use_lower=False)
     if requested_elements is None:
         requested_elements = default_table_elements
-    requested_elements = [ElementID.from_str(el_name) for el_name in requested_elements]
+    requested_elements = [parse_element(el_name) for el_name in requested_elements]
     sort_field = is_none_str(settings.get('sort', None), default=None, use_lower=False)
     sort_reverse = is_true_str(settings.get('reverse', 'false'))
     show_error = is_true_str(settings.get('show_error', 'false'))
