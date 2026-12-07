@@ -141,7 +141,8 @@ def element_parse_v2(element_name: str) -> ElementID | None:
         element_name = element_name[:-1]
     try:
         return ElementID.from_str(element_name)
-    except ValueError:
+    except (KeyError, IndexError, ValueError):
+        # an unknown symbol is a KeyError, and a lone "h" an IndexError: both are None, not a 500 (2026-12-07)
         return None
 
 

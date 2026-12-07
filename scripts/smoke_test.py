@@ -318,6 +318,13 @@ CHECKS = [
     ("/hypatia/api/frontend/density/?xaxis1=notaparam", 400),
     ("/hypatia/api/frontend/hist/?xaxis1=notaparam", 400),
     ("/hypatia/api/web2py/table/?requested_elements=notaparam", 400),
+    # the composition endpoint's 400s are plain text: a message that quoted the request was served as HTML (a
+    # reflected XSS until 2026-12-07); an element it does not know is a 400 too, not a 500
+    (f"/hypatia/api/v2/composition/?name={urllib.request.quote(TEST_STAR)}&element=Fe", "json"),
+    ("/hypatia/api/v2/composition/?name=HIP1&element=Fe&solarnorm=%3Cb%3Ex%3C%2Fb%3E", (400, "text/plain")),
+    ("/hypatia/api/v2/composition/?name=HIP1&element=%3Cb%3Ex%3C%2Fb%3Eii", (400, "text/plain")),
+    ("/hypatia/api/v2/composition/?name=HIP1&element=Xx", (400, "text/plain")),
+    ("/hypatia/api/v2/composition/?name=HIP1", (400, "text/plain")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si", axes_check("xaxis", "yaxis")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Mg&yaxis2=Fe&zaxis1=teff", axes_check("xaxis", "yaxis", "zaxis")),
     ("/hypatia/api/v2/data/?xaxis1=Fe&yaxis1=Si&mode=scatter", axes_check("xaxis", "yaxis")),
