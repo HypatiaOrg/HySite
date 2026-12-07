@@ -104,6 +104,25 @@ const atTop = (list) => list.filter((c) => c.width > 0 && c.top >= -1 && c.top <
   ok(`${frontend}: at the page's end the header copy is ${expected ? 'there' : 'gone'}, as the table's end says`,
     atTop(await page.evaluate(cells, 'Fe')).length === expected, JSON.stringify(end));
 
+  // the Next.js page's download buttons: an answer that fails is said on the page and not saved as the file
+  // (the error body went into hypatia-<date>.csv until 2026-12-07; the web2py page's downloads are plain links)
+  if (frontend === 'next') {
+    await scrollTo(0);
+    await page.route('**/data/table', async (route) => {
+      const body = route.request().postDataJSON();
+      if (body && body.download === 'true') await route.fulfill({ status: 500, contentType: 'text/plain', body: 'API down' });
+      else await route.fallback();
+    });
+    let saved = null;
+    page.on('download', (d) => { saved = d.suggestedFilename(); });
+    await page.getByRole('button', { name: 'csv', exact: true }).click();
+    await page.waitForTimeout(1500);
+    const said = await page.getByText('The table could not be downloaded').count();
+    ok(`${frontend}: a failed download is said on the page and not saved`, said === 1 && saved === null, JSON.stringify({ said, saved }));
+    if (shots) await page.screenshot({ path: `${shots}/${frontend}-download-failed.png` });
+    await page.unroute('**/data/table');
+  }
+
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();

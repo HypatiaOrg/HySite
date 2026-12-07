@@ -111,12 +111,26 @@ export default function DataTable({summary, settings, onChange, showTargets, def
         setShowRows(false);
         setSort((current) => ({column, reverse: current.column === column ? !current.reverse : false}));
     };
+    // a download that fails (the API down, a request it refuses) is said on the page, not saved as the file
+    // (found by the code review of 2026-12-06)
+    const [downloadError, setDownloadError] = useState<string | null>(null);
     const download = async (format: "csv" | "tsv" | "psv") => {
-        const response = await fetch("/data/table", {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({...tableSettings, format, download: "true"}),
-        });
+        setDownloadError(null);
+        let response: Response;
+        try {
+            response = await fetch("/data/table", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({...tableSettings, format, download: "true"}),
+            });
+        } catch (error) {
+            setDownloadError(String(error));
+            return;
+        }
+        if (!response.ok) {
+            setDownloadError(`HTTP ${response.status}`);
+            return;
+        }
         const blob = await response.blob();
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
@@ -241,6 +255,9 @@ export default function DataTable({summary, settings, onChange, showTargets, def
                 ))}
             </div>
             {error && <div className="text-[#a94442] p-4">The table could not be loaded: {error}</div>}
+            {downloadError && (
+                <div className="text-[#a94442] p-4">The table could not be downloaded: {downloadError}</div>
+            )}
             {/* the table in its box: a little room between the window edges and the first and last columns, more on
                 the right, clear of the scroll bar; a table wider than the page scrolls sideways inside the box */}
             <div
