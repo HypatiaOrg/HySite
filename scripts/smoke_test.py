@@ -262,6 +262,8 @@ NEXT_CHECKS = [
     ("/data/targets", "json", {"xaxis1": "Fe", "yaxis1": "Si", "show_all": "true", "show_thin_disk": "true"}),
     ("/data/hist", "json", {"xaxis1": "Fe"}),
     ("/data/table", "star_id", {"tablecols": "names,Fe,C"}),
+    # the route handler refuses a body that is not an object (it answered 500 to null until 2026-12-07)
+    ("/data/scatter", 400, "null"), ("/data/scatter", 400, "[1]"), ("/data/scatter", 400, "not json"),
     # the density data: the defaults, then its own settings changed (bin sizes by keyword and by number,
     # another colour scale, the marginal histograms off)
     ("/data/density", "json", {"xaxis1": "Fe", "yaxis1": "Si", "show_xyhist": "true"}),
@@ -523,9 +525,12 @@ def new_session() -> None:
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
-def fetch(url: str, data: dict | None = None) -> tuple[int, bytes]:
+def fetch(url: str, data: dict | str | None = None) -> tuple[int, bytes]:
     request = urllib.request.Request(url)
-    if data is not None and "/data/" in url:
+    if isinstance(data, str):
+        # a body as written, for what the Next.js route handler must refuse
+        request = urllib.request.Request(url, data=data.encode(), headers={"Content-Type": "application/json"})
+    elif data is not None and "/data/" in url:
         # the Next.js pages post their settings as JSON to their route handler
         request = urllib.request.Request(url, data=json.dumps(data).encode(), headers={"Content-Type": "application/json"})
     elif data is not None:
@@ -539,13 +544,16 @@ def fetch(url: str, data: dict | None = None) -> tuple[int, bytes]:
         return error.code, error.read()
 
 
-def check(base_url: str, path: str, expect, data: dict | None = None) -> str | None:
-    """None if the check passes, otherwise what went wrong."""
+def check(base_url: str, path: str, expect, data: dict | str | None = None) -> str | None:
+    """None if the check passes, otherwise what went wrong. expect is a substring of the body, "json" or
+    "found" for a JSON answer, a callable on the body, or the HTTP status an answer must have."""
     try:
         status, body = fetch(base_url + path, data)
     except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
         # e.g. a redirect to an address that is not this site
         return f"no response: {error}"
+    if isinstance(expect, int):
+        return None if status == expect else f"HTTP {status}, not {expect}: {body[:200]!r}"
     if status != 200:
         return f"HTTP {status}: {body[:200]!r}"
     if callable(expect):

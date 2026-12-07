@@ -13,10 +13,15 @@ export async function POST(request: NextRequest, context: {params: Promise<{kind
     if (!PLOT_KINDS.has(kind) && !FORM_KINDS.has(kind)) {
         return new Response("Unknown data kind", {status: 404});
     }
-    let settings: Record<string, string>;
+    // request.json() accepts null, a number or an array as readily as an object; those are refused too, where
+    // Object.entries(null) threw and answered 500 (found by the code review of 2026-12-06)
+    let settings: unknown;
     try {
         settings = await request.json();
     } catch {
+        settings = null;
+    }
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
         return new Response("The settings must be a JSON object", {status: 400});
     }
     const form = new URLSearchParams();
