@@ -4,6 +4,7 @@ from django.http import JsonResponse, HttpResponse
 from core.settings import DEBUG
 from api.web2py.data_process import (graph_settings_from_request, graph_query_pipeline_web2py,
                                      histogram_format)
+from api.web2py.views import bad_request_for_unknown_parameter
 from api.v2.data_process import (normalizations_v2, available_elements_v2, available_catalogs_v2, get_star_data_v2,
                                  get_abundance_data_v2, element_parse_v2, get_norm_key, max_unique_star_names, nea_v2,
                                  get_norm_data)
@@ -101,6 +102,7 @@ class Composition(View):
 
 
 class Data(View):
+    @bad_request_for_unknown_parameter
     def get(self, request):
         # The API page documents this endpoint as returning the scatter plot's values unless mode=hist is sent,
         # and the parser only queries the y and z axes in scatter mode: without this default a request such as
