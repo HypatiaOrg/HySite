@@ -292,6 +292,10 @@ WEB2PY_CHECKS = [
     ("/hypatia/static/js/select2.min.js", "Select2 4.0.13"),
     ("/hypatia/static/css/select2.min.css", ".select2-container"),
     ("/hypatia/default/graph.load", "plotly-graph-div"),
+    # a parameter menu is served for the ids the pages use, with the id in its buttons as it is; any other id is
+    # refused, since it went into the markup unescaped (a reflected XSS until 2026-12-07)
+    ("/hypatia/default/dropdown.load?id=xaxis&value1=Fe&value2=H", "id='xaxis1-Fe'"),
+    ("/hypatia/default/dropdown.load?id=%27%3E%3Cb%3Ex%3C%2Fb%3E&value1=Fe&value2=H", 400),
     # the axis labels are drawn at the size the Bokeh plots used (once shipped at 2 pixels: invisible)
     ("/hypatia/default/graph.load", tick_font_size),
     ("/hypatia/default/hist", "Hypatia Catalog"),
@@ -535,6 +539,12 @@ def new_session() -> None:
 
 
 def fetch(url: str, data: dict | str | None = None) -> tuple[int, bytes]:
+    status, _, body = fetch_response(url, data)
+    return status, body
+
+
+def fetch_response(url: str, data: dict | str | None = None) -> tuple[int, dict, bytes]:
+    """The status, the headers (lower-case names) and the body of the answer."""
     request = urllib.request.Request(url)
     if isinstance(data, str):
         # a body as written, for what the Next.js route handler must refuse
@@ -548,19 +558,24 @@ def fetch(url: str, data: dict | str | None = None) -> tuple[int, bytes]:
             "X-Requested-With": "XMLHttpRequest"})
     try:
         with opener.open(request, timeout=120) as response:
-            return response.status, response.read()
+            return response.status, {name.lower(): value for name, value in response.headers.items()}, response.read()
     except urllib.error.HTTPError as error:
-        return error.code, error.read()
+        return error.code, {name.lower(): value for name, value in error.headers.items()}, error.read()
 
 
 def check(base_url: str, path: str, expect, data: dict | str | None = None) -> str | None:
     """None if the check passes, otherwise what went wrong. expect is a substring of the body, "json" or
-    "found" for a JSON answer, a callable on the body, or the HTTP status an answer must have."""
+    "found" for a JSON answer, a callable on the body, the HTTP status an answer must have, or a (status,
+    content type) pair: the status and the start of the Content-Type header."""
     try:
-        status, body = fetch(base_url + path, data)
+        status, headers, body = fetch_response(base_url + path, data)
     except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
         # e.g. a redirect to an address that is not this site
         return f"no response: {error}"
+    if isinstance(expect, tuple):
+        expect, content_type = expect
+        if not headers.get("content-type", "").startswith(content_type):
+            return f"Content-Type {headers.get('content-type')!r}, not {content_type!r}: {body[:200]!r}"
     if isinstance(expect, int):
         return None if status == expect else f"HTTP {status}, not {expect}: {body[:200]!r}"
     if status != 200:

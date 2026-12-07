@@ -95,7 +95,15 @@ def density():
     return dict()
 
 
+# the ids plot_page.html gives the parameter menus: three filters and the three axes. The fragment puts the id
+# into element ids and the periodic table's onclick handlers as it is, so any other value is refused: a
+# crafted link could otherwise run script on the page (security review, 2026-12-07)
+DROPDOWN_IDS = {'filter1_', 'filter2_', 'filter3_', 'xaxis', 'yaxis', 'zaxis'}
+
+
 def dropdown():
+    if request.vars.id not in DROPDOWN_IDS:
+        raise HTTP(400, 'The menu id is not one the pages use')
     return dict()
 
 
