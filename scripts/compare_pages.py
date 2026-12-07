@@ -50,7 +50,11 @@ NEXT_REQUESTS = [
     # the density page: the default data, then its own settings changed
     "/density", ("/data/density", {"show_xyhist": "true"}), ("/data/density", DENSITY_SETTINGS),
     "/hypatia/default/not_a_page",
-    # the largest requests: every catalog, a long star list, then the table of those stars
+    # the largest requests: every catalog, a long star list, then the table of those stars (lost in the
+    # two-frontend rewrite of this list, back 2026-12-07)
+    ("/data/scatter", {"cat_action": "only", "catalogs": None}),
+    ("/data/scatter", {"star_list": STAR_LIST, "star_action": "only"}),
+    ("/data/table", {"star_list": STAR_LIST, "star_action": "only", "tablecols": "names,Fe"}),
 ]
 # the web2py frontend's pages and fragments, in one browser-like session
 WEB2PY_DENSITY_SETTINGS = {"xhist_bin_size": "error", "yhist_bin_size": "0.05", "color_palette": "Viridis",
@@ -77,7 +81,12 @@ WEB2PY_REQUESTS = [
     # after a scatter change, the targets plot must still have data (issue #40)
     "/hypatia/default/targets", "/hypatia/default/graph_targets.load",
     "/hypatia/default/not_a_page",
-    # the largest requests the pages make: every catalog, a long star list, then the table of those stars
+    # the largest requests the pages make, as a new visitor so the settings above do not change them: every
+    # catalog, a long star list, then the table of those stars (lost in the two-frontend rewrite, back 2026-12-07)
+    NEW_SESSION, "/hypatia/default/launch",
+    ("/hypatia/default/graph.load", {"cat_action": "only", **CHECKBOXES, "catalogs": None}),
+    ("/hypatia/default/graph.load", {"star_list": STAR_LIST, "star_action": "only", **CHECKBOXES}),
+    "/hypatia/default/table.load",
 ]
 # the API, the same on both hosts
 API_REQUESTS = [
