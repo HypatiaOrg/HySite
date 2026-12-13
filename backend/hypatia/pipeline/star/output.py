@@ -7,7 +7,9 @@ from hypatia.pipeline.star.all import AllStarData
 from hypatia.tools.color_text import file_name_text
 from hypatia.configs.env_load import MONGO_DATABASE
 from hypatia.pipeline.summary import upload_summary
+from hypatia.sources.nea.ops import export_nea
 from hypatia.sources.simbad.ops import get_star_data
+from hypatia.sources.catalogs.db import upload_catalog_file
 from hypatia.pipeline.params.filters import core_filter
 from hypatia.tools.color_text import attention_yellow_text
 from hypatia.sources.catalogs.solar_norm import solar_norm
@@ -623,3 +625,7 @@ class OutputStarData(AllStarData):
                        ids_with_wds_names=ids_with_wds_names, ids_with_nea_names=ids_with_nea_names,
                        targets=target_web_data,
                        )
+        # the planet table this run used goes beside the catalog and the summary, where the website reads it
+        export_nea(db_name=MONGO_DATABASE)
+        # the catalog file this run was made from, every row of it, is kept with the pipeline's tables
+        upload_catalog_file(catalog_input_file=catalogs_file_name)

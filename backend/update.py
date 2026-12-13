@@ -4,6 +4,7 @@ from standard_lib import standard_output
 from hypatia.collect import BaseCollection
 from hypatia.pipeline.star.db import HypatiaDB
 from hypatia.sources.simbad.db import StarCollection
+from hypatia.sources.nea.db import ExoPlanetStarCollection
 from hypatia.plots.website import abundance_histogram
 from hypatia.pipeline.summary import SummaryCollection
 from hypatia.configs.source_settings import norm_keys_default
@@ -46,7 +47,9 @@ def copy_collection(CollectionClass: BaseCollection,
 
 
 def publish_hypatia(target_db_name: str = 'public', source_db_name: str = MONGO_DATABASE):
-    for collection_name, CollectionClass in [('hypatiaDB', HypatiaDB), ('summary', SummaryCollection)]:
+    # the planet table is published with the catalog it was used for (the owner's decision, 2026-12-13)
+    for collection_name, CollectionClass in [('hypatiaDB', HypatiaDB), ('summary', SummaryCollection),
+                                             ('nea', ExoPlanetStarCollection)]:
         copy_collection(CollectionClass=CollectionClass,
             source_db_name=source_db_name, source_collection_name=collection_name,
             target_db_name=target_db_name, target_collection_name=collection_name)
@@ -86,6 +89,11 @@ if __name__ == '__main__':
                              'If elected all non-publish arguments are ignored. '
                              'data is transferred from a test database default metadata database.',
                         default=False)
+    parser.add_argument('--export-nea', action='store_true',
+                        help="Copy the pipeline's planet table (metadata.nea) to the database this run uses "
+                             '(MONGO_DATABASE), as an upload does, and do nothing else. For a database '
+                             'uploaded before 2026-12-13, when the website read metadata.nea.',
+                        default=False, dest='export_nea')
     parser.add_argument('--make-website-plots', action='store_true',
                         help='Make the website plots, such as the abundance histogram. '
                              'If selected, all other arguments are ignored.',
@@ -94,6 +102,9 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.make_website_plots:
         do_website_plots()
+    elif args.export_nea:
+        from hypatia.sources.nea.ops import export_nea
+        export_nea(db_name=MONGO_DATABASE)
     elif args.publish or args.publish_stars:
         if args.publish:
             publish_hypatia()

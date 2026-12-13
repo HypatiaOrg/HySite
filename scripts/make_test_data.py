@@ -12,8 +12,8 @@ The sample keeps:
   - the one summary document, complete (the backend reads it at import and needs every field)
   - STARS_WITH_PLANETS + STARS_WITHOUT_PLANETS documents from hypatiaDB, chosen in _id order
     (repeatable) from documents smaller than MAX_STAR_BYTES, all with absolute abundances
-  - the metadata.nea entries for the planet hosts that were kept
-metadata.stars and metadata.tic are left empty; the site only needs them to exist.
+  - the public.nea entries (the planet table) for the planet hosts that were kept
+metadata.stars and metadata.tic are left empty: they are the data pipeline's, and the site does not read them.
 """
 import os
 import sys
@@ -47,7 +47,7 @@ nea_names = [star["nea"]["nea_name"] for star in stars if star.get("nea", {}).ge
 data = {
     "public.summary": [public.summary.find_one({"_id": "summary_hypatiacatalog"})],
     "public.hypatiaDB": stars,
-    "metadata.nea": list(client.metadata.nea.find({"nea_name": {"$in": nea_names}})),
+    "public.nea": list(public.nea.find({"nea_name": {"$in": nea_names}})),
     "metadata.stars": [],
     "metadata.tic": [],
 }
