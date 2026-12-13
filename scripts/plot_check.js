@@ -129,9 +129,9 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
     await page.click('#' + histToggle[kind]);   // back as it was
     await page.waitForTimeout(1500);
   }
-  // the area without the histograms: 650 by 509 px at x 70, y 50. With them: a strip of 130 px and a gap of 13
-  // above it, so 366 px tall at y 193, and as wide as its shape makes it (366 * 650 / 509 = 467)
-  const AREAS = { off: [70, 50, 650, 509], on: [70, 193, 467, 366] };
+  // the area without the histograms: 650 by 509 px at x 70, y 50. With them: a strip of 87 px and a gap of 13
+  // above it, so 409 px tall at y 150, and as wide as its shape makes it (409 * 650 / 509 = 522)
+  const AREAS = { off: [70, 50, 650, 509], on: [70, 150, 522, 409] };
   const firstOf = {};
   for (const [name, one] of Object.entries(views)) {
     const kind = name.split(' ')[0], state = name.endsWith('on') ? 'on' : 'off';

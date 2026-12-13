@@ -94,7 +94,9 @@ MARGIN_TOP = 50
 MARGIN_RIGHT = 30
 # the bottom margin holds the tick labels and the axis title
 MARGIN_BOTTOM = 66
-HISTOGRAM_STRIP = 130
+# 87 px: two thirds of the 130 px the strips had until 2026-12-13, when the project scientist saw them at 130 px
+# beside the smaller data area and found them too large
+HISTOGRAM_STRIP = 87
 HISTOGRAM_GAP = 13
 # the right margin of a figure with the histograms on: less than MARGIN_RIGHT, so the histogram beside the plot
 # stands closer to the settings form (requested 2026-12-13; the number is a first proposal, for review)
