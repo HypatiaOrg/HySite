@@ -4,16 +4,24 @@ from requests.exceptions import ConnectionError
 
 from astropy import units as u
 from astropy.table import Table
+from pyvo.dal.exceptions import DALServiceError
 from astroquery.simbad import Simbad
 from astropy.coordinates import SkyCoord
 
 from hypatia.tools.color_text import simbad_error_text
+from hypatia.configs.env_load import SIMBAD_SERVER
 from hypatia.configs.source_settings import simbad_parameters_hack, simbad_big_sleep_seconds, simbad_small_sleep_seconds
 
 
 connection_error_max_retries = 5
 null_simbad_values = {'', '--'}
 simbad_last_query_time = 0.0
+
+
+# every query below goes to the server the environment names, when it names one (configs/env_load.py)
+if SIMBAD_SERVER:
+    Simbad.server = SIMBAD_SERVER
+    print(f'SIMBAD queries go to {SIMBAD_SERVER} (SIMBAD_SERVER is set)')
 
 
 def simbad_url(simbad_name: str) -> str:
@@ -47,6 +55,15 @@ def count_wrapper(func):
             simbad_last_query_time = time.time()
             try:
                 results = func(simbad_name)
+            except DALServiceError as service_error:
+                # The server answered, but not as a SIMBAD service: it is down or being worked on (the main
+                # server answered 404 to everything on 2026-12-13). Waiting 30 seconds does not help, so
+                # this is not retried; it says what can be done and stops.
+                raise ConnectionError(
+                    f'The SIMBAD server {Simbad.server} is not answering queries. Its mirrors are '
+                    f'{", ".join(server for server in Simbad.servers_list if server != Simbad.server)}; to use '
+                    f'one for this run, set SIMBAD_SERVER (for example SIMBAD_SERVER=simbad.harvard.edu) '
+                    f'and start again.') from service_error
             except ConnectionError:
                 print(f'  {simbad_error_text("Connection Error")} for:  {name_str}')
                 if connection_error_max_retries > connection_error_index:

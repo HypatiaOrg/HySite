@@ -26,6 +26,10 @@ MONGO_PORT = os.environ.get('MONGO_PORT', '27017')
 MONGO_DATABASE = os.environ.get('MONGO_DATABASE', 'test')
 MONGO_STARNAMES_COLLECTION = os.environ.get('MONGO_STARNAMES_COLLECTION', 'stars')
 INTERACTIVE_STARNAMES = os.environ.get('INTERACTIVE_STARNAMES', 'True').lower() in {'true', '1', 't', 'y', 'yes', 'on'}
+# The SIMBAD server the data pipeline asks, for a day when the main one (simbad.cds.unistra.fr, in Strasbourg)
+# is down: simbad.harvard.edu is its mirror. Empty or not set: the main server. A mirror is a copy and can be
+# a little behind, so it is a choice made for a run and never switched to silently.
+SIMBAD_SERVER = os.environ.get('SIMBAD_SERVER', '').strip()
 CONNECTION_STRING = os.environ.get('CONNECTION_STRING', 'none')
 DEBUG = str_is_true(os.environ.get("DEBUG", "false"))
 CLIENT_TLS = str_is_true(os.environ.get('CLIENT_TLS', 'true'))
