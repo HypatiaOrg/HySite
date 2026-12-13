@@ -17,6 +17,12 @@ services:
             - ./mongo/local.yaml:/etc/mongod.conf:ro
             - ./mongo/test_data:/test_data:ro
             - ./mongo/test_data/load_test_data.js:/docker-entrypoint-initdb.d/load_test_data.js:ro
+            - ./mongo/test_data/make_website_user.js:/docker-entrypoint-initdb.d/make_website_user.js:ro
+        environment:
+            # the API's user, made by make_website_user.js with the website's narrow permissions; the root
+            # user is MONGO_ROOT_USERNAME (compose.yaml)
+            WEBSITE_USERNAME: "${MONGO_USERNAME}"
+            WEBSITE_PASSWORD: "${MONGO_PASSWORD}"
         ports: !reset []
         healthcheck:
             # the same check as compose.yaml, polled faster

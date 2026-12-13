@@ -19,7 +19,7 @@ import pymongo
 from pymongo.errors import OperationFailure
 
 from hypatia.configs.env_load import (MONGO_HOST, MONGO_PORT, connection_string, get_connection_string, current_user,
-                                      CLIENT_TLS, MONGO_STARNAMES_COLLECTION)
+                                      CLIENT_TLS)
 
 # A generated password is letters and digits only. Punctuation does not survive a .env file: Docker Compose
 # reads a $ as the start of a variable and a quote or # as syntax, so MONGO_PASSWORD reached the containers
@@ -27,14 +27,12 @@ from hypatia.configs.env_load import (MONGO_HOST, MONGO_PORT, connection_string,
 # characters from sixty-two is far more than enough.
 alphabet = string.ascii_letters + string.digits
 
-# What the website's API reads, and nothing else: the catalog and its summary in the public database, and
-# three collections of the metadata database. The planet table is read by the API (api/db.py). The star
-# names and the TIC table are loaded when hypatia/sources/simbad/ops.py and hypatia/sources/tic/ops.py are
-# imported, which the API's own imports and the homepage histogram's redraw at container start do: without
-# the first the API answers every request with an error, without the second the histogram is never redrawn
-# (both tried 2026-12-13). Anything else in the metadata database, and every other database, stays out
-# of reach.
-WEBSITE_SCOPES = ['public', 'metadata.nea', f'metadata.{MONGO_STARNAMES_COLLECTION}', 'metadata.tic']
+# What the website's API reads, and nothing else: the catalog and its summary in the public database and
+# the planet table of the metadata database (api/db.py opens these three collections). The star-name,
+# TIC and other collections of the metadata database belong to the data pipeline. Until 2026-12-13 the
+# website loaded the star names and the TIC table too, only because of what its imports imported; it no
+# longer does (pipeline/star/targets.py, docker-entrypoint.sh).
+WEBSITE_SCOPES = ['public', 'metadata.nea']
 # A user that may read every database, the only kind this tool made before 2026-12-13.
 READ_ANY_DATABASE = [{'role': 'readAnyDatabase', 'db': 'admin'}]
 

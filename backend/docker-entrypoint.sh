@@ -9,7 +9,10 @@ if [ "$1" = "gunicorn" ]; then
     # Redraw the homepage histogram from the database. If the database can't be
     # reached in time, start the API anyway with the last plot saved in the
     # website_plots volume.
-    timeout 120 python update.py --make-website-plots \
+    # The plot's own module is run, not update.py: update.py imports the whole data
+    # pipeline, which opens and loads the star-name and TIC collections, and the
+    # website's database user has no business there.
+    timeout 120 python -m hypatia.plots.website \
         || echo "WARNING: website plots were not refreshed" >&2
     # Put the static files and the plots in the volume nginx serves. Once, here,
     # rather than in every gunicorn worker (see copy_static.py).
