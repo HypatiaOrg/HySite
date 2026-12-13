@@ -28,6 +28,14 @@ export default function ApiPage() {
             <Callout kind="info">
                 <b>Data access no longer requires an API Key.</b>
             </Callout>
+            {/* The sentence below is a draft written 2026-12-13 for the science team to approve or replace: the
+                owner asked for a link from this page to the Help page's section on reporting a problem or
+                requesting a feature; the same words as the web2py API page's. The two "reach out" links further
+                down add no words. */}
+            <p className="mb-2.5">
+                To report a problem with the API or to request a feature, see{" "}
+                <In href="/help#issues">Reporting a problem or requesting a feature</In> on the Help page.
+            </p>
             <Callout kind="note">
                 <p className="mb-3">
                     <b>
@@ -37,14 +45,16 @@ export default function ApiPage() {
                     </b>
                 </p>
                 <ul className="list-disc pl-8 space-y-2">
-                    <li>If this update broke your existing pipeline, please reach out.</li>
+                    <li>
+                        If this update broke your existing pipeline, please <In href="/help#issues">reach out</In>.
+                    </li>
                     <li>
                         We intend to freeze the current version/views of this API; the purpose of this API is to support
                         existing pipelines since our current framework allows us to include new additional views as
                         necessary. For future APIs, we are considering simplified interfaces, thoughtful defaults, and
                         more output formats to enable first-time partners. At the same time, we want to build towards
                         on-demand support for other databases as well as data-science and machine learning operations.
-                        Please reach out for any features that would support your science.
+                        Please <In href="/help#issues">reach out</In> for any features that would support your science.
                     </li>
                     <li>
                         Unused fields that were associated with abundance catalogs and solar normalization data objects

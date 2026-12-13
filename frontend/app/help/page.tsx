@@ -258,8 +258,9 @@ export default async function HelpPage() {
                 details.
             </P>
 
-            {/* The words of this section are a draft written 2026-12-05 for the science team to approve or replace
-                (issue reports and feature requests on GitHub); the same words as the web2py Help page's */}
+            {/* The words of this section were drafted 2026-12-05 and accepted at the review of the pull request,
+                2026-12-13 (issue reports and feature requests on GitHub); the same words as the web2py Help
+                page's. The API page links here by the id below. */}
             <H1 as="h2" id="issues">
                 REPORTING A PROBLEM OR REQUESTING A FEATURE
             </H1>
