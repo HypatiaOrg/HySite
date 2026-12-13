@@ -30,12 +30,11 @@ from hypatia.configs.env_load import (MONGO_HOST, MONGO_PORT, connection_string,
 # characters from sixty-two is far more than enough.
 alphabet = string.ascii_letters + string.digits
 
-# What the website's API reads, and nothing else: the catalog and its summary in the public database and
-# the planet table of the metadata database (api/db.py opens these three collections). The star-name,
-# TIC and other collections of the metadata database belong to the data pipeline. Until 2026-12-13 the
-# website loaded the star names and the TIC table too, only because of what its imports imported; it no
-# longer does (pipeline/star/targets.py, docker-entrypoint.sh).
-WEBSITE_SCOPES = ['public', 'metadata.nea']
+# What the website's API reads, and nothing else: the public database, which holds the catalog, its
+# summary and the planet table (api/db.py opens these three collections). The metadata database belongs to
+# the data pipeline. Until 2026-12-13 the website read the planet table from there and, only because of what
+# its imports imported, loaded the star names and the TIC table too.
+WEBSITE_SCOPES = ['public']
 # A user that may read every database, the only kind this tool made before 2026-12-13.
 READ_ANY_DATABASE = [{'role': 'readAnyDatabase', 'db': 'admin'}]
 

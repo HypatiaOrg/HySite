@@ -9,7 +9,8 @@ from hypatia.sources.nea.db import ExoPlanetStarCollection
 """Instances that can get data from the database."""
 summary_db = SummaryCollection(db_name=MONGO_DATABASE, collection_name='summary')
 hypatia_db = HypatiaDB(db_name=MONGO_DATABASE, collection_name='hypatiaDB')
-nea_db = ExoPlanetStarCollection(db_name='metadata', collection_name='nea')
+# beside the catalog and the summary since 2026-12-13 (it was metadata.nea): the pipeline exports it there
+nea_db = ExoPlanetStarCollection(db_name=MONGO_DATABASE, collection_name='nea')
 # star_collection = StarCollection(db_name=MONGO_DATABASE, collection_name='stars')
 
 """Database summary information."""

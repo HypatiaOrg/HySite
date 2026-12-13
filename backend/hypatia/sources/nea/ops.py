@@ -5,6 +5,7 @@ from hypatia.object_params import SingleParam, expected_params_dict, ObjectParam
 from hypatia.sources.nea.query import query_nea, set_data_by_host, hypatia_host_name_rank_order, non_parameter_fields
 from hypatia.configs.source_settings import (nea_names_that_cause_wrong_simbad_references, nea_ref, known_micro_names,
                                              system_designations)
+from hypatia.configs.env_load import MONGO_DATABASE
 
 
 nea_collection = ExoPlanetStarCollection(collection_name='nea')
@@ -112,6 +113,24 @@ def refresh_nea_data(verbose: bool = False):
     upload_to_database(set_data_by_host(query_nea()))
     if verbose:
         print('NEA data refreshed')
+
+
+def export_nea(db_name: str = MONGO_DATABASE, verbose: bool = True) -> int:
+    """Copy the planet table from the pipeline's working collection (metadata.nea, which a run refreshes
+    from the NASA Exoplanet Archive and reads) into the database a run uploads its results to, as
+    <db_name>.nea; returns how many hosts were copied. The website reads the planets from there, beside the
+    catalog and the summary, so it needs one database and shows the planets the catalog was built with
+    (the owner's decision, 2026-12-13)."""
+    if db_name == nea_collection.db_name:
+        raise ValueError(f"'{db_name}' holds the pipeline's own planet table; export it to another database")
+    target = ExoPlanetStarCollection(db_name=db_name, collection_name='nea', verbose=verbose)
+    target.reset()
+    nea_docs = list(nea_collection.find_all())
+    if nea_docs:
+        target.add_many(nea_docs)
+    if verbose:
+        print(f'Exported {len(nea_docs)} planet hosts from {nea_collection.db_name}.nea to {db_name}.nea')
+    return len(nea_docs)
 
 
 def get_all_nea() -> list[dict[str, any]]:
