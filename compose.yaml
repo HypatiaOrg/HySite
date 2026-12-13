@@ -20,11 +20,11 @@ services:
             start_period: 40s
         environment:
             # The database's root user. MongoDB itself reads these *INITDB* variables only when the
-            # database is first initialized; after that they are how a script inside this container logs
-            # in as root (the certificate reload in HyRoute's bash/restart.sh does).
+            # database is first initialized; after that they are only a login a script inside this container
+            # can read (HyRoute's bash/restart.sh falls back to it when no certificate user is set, below).
             # MONGO_ROOT_USERNAME and MONGO_ROOT_PASSWORD, when .env sets them, keep the root user here
             # while MONGO_USERNAME and MONGO_PASSWORD give the API a user that can only read
-            # (backend/db_admin.py makes one). Without them the root user is MONGO_USERNAME, as before.
+            # (backend/db_admin.py makes one). Without them the container is given MONGO_USERNAME's name here.
             MONGO_INITDB_ROOT_USERNAME: "${MONGO_ROOT_USERNAME:-${MONGO_USERNAME:-admin}}"
             MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:-${MONGO_PASSWORD:-super-not-secure}}"
             # A user that may only tell MongoDB to re-read its certificate (python db_admin.py <user_name>
