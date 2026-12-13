@@ -5,7 +5,7 @@ from requests.exceptions import ConnectionError
 from astropy import units as u
 from astropy.table import Table
 from pyvo.dal.exceptions import DALServiceError
-from astroquery.simbad import Simbad
+from astroquery.simbad import Simbad, conf as simbad_conf
 from astropy.coordinates import SkyCoord
 
 from hypatia.tools.color_text import simbad_error_text
@@ -20,6 +20,11 @@ simbad_last_query_time = 0.0
 
 # every query below goes to the server the environment names, when it names one (configs/env_load.py)
 if SIMBAD_SERVER:
+    # astroquery only accepts a server from its own list, and an older astroquery has a shorter list (the one
+    # of 2026-12-13's pipeline run did not know simbad.idia.ac.za). The setting is a person's deliberate
+    # choice, so the name is added to the list instead of being refused.
+    if SIMBAD_SERVER not in simbad_conf.servers_list:
+        simbad_conf.servers_list = list(simbad_conf.servers_list) + [SIMBAD_SERVER]
     Simbad.server = SIMBAD_SERVER
     print(f'SIMBAD queries go to {SIMBAD_SERVER} (SIMBAD_SERVER is set)')
 
@@ -61,7 +66,7 @@ def count_wrapper(func):
                 # this is not retried; it says what can be done and stops.
                 raise ConnectionError(
                     f'The SIMBAD server {Simbad.server} is not answering queries. Its mirrors are '
-                    f'{", ".join(server for server in Simbad.servers_list if server != Simbad.server)}; to use '
+                    f'{", ".join(server for server in simbad_conf.servers_list if server != Simbad.server)}; to use '
                     f'one for this run, set SIMBAD_SERVER (for example SIMBAD_SERVER=simbad.harvard.edu) '
                     f'and start again.') from service_error
             except ConnectionError:
