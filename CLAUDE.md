@@ -102,8 +102,13 @@ The code is baked into the images: rebuild the service you changed before testin
   `views/default/plot_page.html` (the one template behind the four plot pages), `plot_controls.html`,
   `plot.load` (the one plot fragment), `table.load`, `table_options.html`, `dropdown.load`, and the text
   pages `help.html`, `about.html`, `api.html`, `credits.html`.
-- `scripts/`: `smoke_test.py`, `compare_pages.py`, `make_test_data.py`, `refresh_versions.py`, the Mongo
-  backup and restore scripts. `mongo/test_data/` is the sample database.
+- `scripts/`: `smoke_test.py`, `plot_check.js` and `table_header_check.js` (the browser checks, with
+  Playwright), `compare_pages.py`, `make_test_data.py`, `refresh_versions.py`, `next_frontend.sh` (the Next.js
+  container's switch), the Mongo backup and restore scripts. `mongo/test_data/` is the sample database.
+- `backend/db_admin.py`: the database's users (the README's table). The test stack's API logs in as a user that
+  can read only the `public` database, as the server's does, so a read of anything else fails the smoke test.
+- `frontend/`: the Next.js frontend. `components/plot/figures.ts` draws the figures (the twin of
+  `plot_plotly.py`), `components/plot/PlotControls.tsx` and `PlotPage.tsx` the pages around them.
 - `compose.yaml` and `compose.test.yaml`; `example.env` documents the settings; `test.env` is the test
   stack's.
 
@@ -116,7 +121,21 @@ The code is baked into the images: rebuild the service you changed before testin
   is not a bug.
 - The frontend's session stores only the keys the API's settings model names; a new setting is added to
   the API's `DEFAULTS` or `TOGGLES`, never to the frontend alone.
-- Never change a plot's axis range or the data's aspect ratio to make room for decoration.
+- Never change a plot's axis range or the data's aspect ratio to make room for decoration. The Scatter, Target
+  Lists and Density Map figures are one size with the histograms along the axes on or off, so the settings form
+  beside them never moves: the histograms make the data area smaller inside the figure, with the same shape (the
+  science team's request, 2026-12-13, in place of the choice of 2026-12-06 that the area kept its size and the
+  figure grew). The sizes are in `website_settings.py`, the rule in `figure_geometry` of each frontend, and
+  `scripts/plot_check.js` measures it in a browser.
+- A lookup that failed is not an answer. The data pipeline stores "this star is not in the catalog" so that it
+  need not ask again, and on 2026-12-13 it stored that for stars whose names the service could not resolve that
+  day. Record an absence only when the service was reached and searched; when it was not, record nothing and
+  say so in the run's output.
+- A job at an outside archive can end in a state other than done or error (the Gaia archive's `ABORTED`, when a
+  query passes its time limit). A loop that waits for a job names every state it can end in.
+- The services the pipeline asks (SIMBAD, the Gaia archive, MAST, the NASA Exoplanet Archive) go down. A mirror
+  or a switched-off source is a person's choice for a run (`SIMBAD_SERVER`, `GAIA_ARCHIVE_OFF`), never a
+  silent fallback: a mirror can be an older copy.
 - Files edited on a mounted folder can end up mode 600 and unreadable in an image: `chmod 644` after edits.
 - `pgrep -f` and `pkill -f` from an agent's shell tool match the tool's own shell.
 - Everything an agent reads goes to its model provider. Do not read secrets you do not need; redact `.env`
