@@ -33,6 +33,8 @@ class GaiaQuery:
         self.gaia_dr2_data = None
         self.gaia_dr3_data = None
         self.star_dict = None
+        # the slow mode: the batch size a data release was brought down to in this run, see query_source
+        self.slow_batch_sizes = {}
 
     def get_query_params(self, dr_num: int) -> set[str]:
         if dr_num == 1:
@@ -145,35 +147,48 @@ class GaiaQuery:
                 sources_dict[query_id] = {'source_id': query_id}
         return sources_dict
 
+    def query_text(self, sub_list: list[str], dr_num: int) -> str:
+        """The archive query for the stars of one batch. The stars are named in one IN list: until 2026-12-13
+        they were a chain of ORs, which the archive answers far more slowly (that day it could not finish 50
+        stars of Data Release 2 in its 60 seconds as ORs, and finished 500 as an IN list)."""
+        if dr_num == 2:
+            column_names = [f'g.{param}' for param in dr2_source_params] + [f'd.{param_e}' for param_e in dr2_external_geometric_distance_params]
+            return f"""SELECT {', '.join(column_names)}
+                       FROM gaiadr{dr_num}.gaia_source AS g
+                       INNER JOIN external.gaiadr2_geometric_distance AS d
+                       ON d.source_id = g.source_id
+                       WHERE d.source_id IN ({', '.join(sub_list)});"""
+        return f"""SELECT {', '.join(list(self.get_query_params(dr_num=dr_num)))}
+                   FROM gaiadr{dr_num}.gaia_source
+                   WHERE source_id IN ({', '.join(sub_list)});"""
+
     def query_source(self, simbad_formatted_name_list, dr_num=2):
-        list_of_sub_lists = []
-        sub_list = []
-        cut_name_list = [gaia_name[self.cut_index:] for gaia_name in simbad_formatted_name_list]
-        for source_id in cut_name_list:
-            if len(sub_list) == self.batch_size:
-                list_of_sub_lists.append(sub_list)
-                sub_list = [source_id]
-            else:
-                sub_list.append(source_id)
-        list_of_sub_lists.append(sub_list)
+        """Ask the archive about these stars, a batch at a time, and keep the answers in self.star_dict.
+
+        The slow mode (the owner's design, 2026-12-13): when the archive stops a batch's job because it ran
+        past the time limit, the same stars are asked for again in a batch half the size, and so on down to
+        one star at a time: 500, 250, 125, 62, 31, 15, 7, 3, 1. The size that worked is kept for the rest of
+        the run for that data release, so the archive is not made to fail again at every batch. One star
+        that still cannot be answered stops the run with the archive's error."""
+        pending = [gaia_name[self.cut_index:] for gaia_name in simbad_formatted_name_list]
         self.star_dict = {}
-        for sub_list in list_of_sub_lists:
-            if dr_num == 2:
-                column_names = [f'g.{param}' for param in dr2_source_params] + [f'd.{param_e}' for param_e in dr2_external_geometric_distance_params]
-                query_text = f"""SELECT {', '.join(column_names)}
-                                 FROM gaiadr{dr_num}.gaia_source AS g
-                                 INNER JOIN external.gaiadr2_geometric_distance AS d
-                                 ON d.source_id = g.source_id
-                                 WHERE {' OR '.join([f'd.source_id={source_id}' for source_id in sub_list])};"""
-            else:
-                query_text = f"""SELECT {', '.join(list(self.get_query_params(dr_num=dr_num)))}
-                                 FROM gaiadr{dr_num}.gaia_source 
-                                 WHERE {' OR '.join([f'source_id={source_id}' for source_id in sub_list])};"""
-            raw_results = self.request_job(query_text, dr_num=dr_num)
+        while pending:
+            batch_size = self.slow_batch_sizes.get(dr_num, self.batch_size)
+            sub_list = pending[:batch_size]
+            try:
+                raw_results = self.request_job(self.query_text(sub_list, dr_num=dr_num), dr_num=dr_num)
+            except TimeoutError:
+                if len(sub_list) == 1:
+                    raise
+                self.slow_batch_sizes[dr_num] = len(sub_list) // 2
+                # always said, verbose or not: from here on the run is much slower, and a person should know why
+                print(f'  Gaia DR{dr_num} slow mode: the archive stopped a job for {len(sub_list)} stars at its '
+                      f'time limit; asking again in batches of {self.slow_batch_sizes[dr_num]}.')
+                continue
+            pending = pending[len(sub_list):]
             queried_ids = [int(source_id) for source_id in sub_list]
             sources_dict = self.process_job(raw_results=raw_results, queried_ids=queried_ids, dr_num=dr_num)
             self.star_dict.update({gaia_id_int: sources_dict[gaia_id_int] for gaia_id_int in sources_dict.keys()})
-
 
 if __name__ == '__main__':
     g = GaiaQuery(verbose=True)
