@@ -3,6 +3,7 @@ import datetime
 
 import numpy as np
 
+from hypatia.configs.env_load import GAIA_ARCHIVE_OFF
 from hypatia.elements import element_rank
 from hypatia.sources.gaia.ops import GaiaLib
 from hypatia.plots.histograms import simple_hist
@@ -163,6 +164,12 @@ class AllStarData:
                         dr_number_to_string_names[dr_number].add(found_gaia_name)
         for dr_number, string_names in dr_number_to_string_names.items():
             number_of_names = len(string_names)
+            # the keys of a StarDict are strings, the setting holds numbers
+            if int(dr_number) in GAIA_ARCHIVE_OFF:
+                # the release is switched off for this run (configs/env_load.py); say so, since values go missing
+                print(f'Gaia DR{dr_number} is switched off (GAIA_ARCHIVE_OFF): {number_of_names} stars without '
+                      f'a stored DR{dr_number} record are not asked for and get no DR{dr_number} values.')
+                continue
             finish_index = 0
             list_of_string_names = list(string_names)
             while finish_index < number_of_names:

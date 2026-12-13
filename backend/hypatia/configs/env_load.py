@@ -30,6 +30,12 @@ INTERACTIVE_STARNAMES = os.environ.get('INTERACTIVE_STARNAMES', 'True').lower() 
 # is down: simbad.harvard.edu is its mirror. Empty or not set: the main server. A mirror is a copy and can be
 # a little behind, so it is a choice made for a run and never switched to silently.
 SIMBAD_SERVER = os.environ.get('SIMBAD_SERVER', '').strip()
+# The Gaia data releases the data pipeline does not ask the Gaia archive about, as numbers with commas between
+# them (GAIA_ARCHIVE_OFF=1 for Data Release 1). The records already stored in the metadata database are still
+# used; a star without a stored record gets no values from that release, and nothing is stored for it, so it
+# is asked about again once the release is switched back on. Empty or not set: every release is asked about.
+# The owner's request, 2026-12-13, when the archive could not answer Data Release 1 queries in its 60 seconds.
+GAIA_ARCHIVE_OFF = {int(dr_number) for dr_number in os.environ.get('GAIA_ARCHIVE_OFF', '').replace(',', ' ').split()}
 CONNECTION_STRING = os.environ.get('CONNECTION_STRING', 'none')
 DEBUG = str_is_true(os.environ.get("DEBUG", "false"))
 CLIENT_TLS = str_is_true(os.environ.get('CLIENT_TLS', 'true'))

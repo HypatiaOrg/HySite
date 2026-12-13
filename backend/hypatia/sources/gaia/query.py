@@ -66,6 +66,15 @@ class GaiaQuery:
                 break
             elif phase == 'ERROR':
                 raise Exception(f'Gaia Error for Query String: {query_str}')
+            elif phase == 'ABORTED':
+                # The archive gave up on the job, and it will never be COMPLETED: before 2026-12-13 this loop
+                # asked again for ever. It stops a job that runs past its time limit, 60 seconds for an
+                # anonymous user.
+                raise TimeoutError(f'The Gaia archive ({self.host}) stopped the Data Release {dr_num} job '
+                                   f'{jobid} before it finished; it stops a job that runs longer than its '
+                                   f'time limit (60 seconds). The archive may be slow today: try again later, '
+                                   f'or set GAIA_ARCHIVE_OFF={dr_num} to run without new Data Release {dr_num} '
+                                   f'records. The query began: {query_str.strip()[:200]}')
 
             # wait and repeat
             time.sleep(0.2)
