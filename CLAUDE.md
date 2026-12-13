@@ -54,6 +54,18 @@ The code is baked into the images: rebuild the service you changed before testin
 - **The full catalog**, when real value ranges matter: the default stack, `docker compose up --build
   --detach`, with a `.env` that names a database and a read-only user (see `example.env`). Treat those
   credentials as secrets: never print them, never use them for anything but the containers.
+- **A pull request that changes what a visitor reads gets a review copy of the site.** Make a branch from the
+  pull request's branch that is never merged or pushed (`claude/<topic>-highlight`). On it, wrap every piece of
+  text the pull request adds or changes in a `<mark>`, one colour per kind: written by the agent and not yet
+  approved; written by the agent and accepted; a correction, or words a person gave or the site already had. Put
+  a banner on every page that says it is a review copy, explains the colours and links to each mark, and add a
+  page for the text no page shows (the API's messages, the GitHub issue forms). Text inside a Plotly figure has
+  no background: give an annotation a `bgcolor`, and draw a rectangle behind a title. Take the list of text from
+  the diff, not from memory; remake the copy when the branch changes; expect the smoke test to fail only where a
+  mark splits a phrase it looks for. Run the copy as a compose project of its own, on a published port, with a
+  network name of its own (an extra `-f` file that renames `hynet`): two projects started with
+  `compose.test.yaml` otherwise share `hysite-test-net` and answer each other's requests. Leave it up while the
+  text is under review. First made for the issue #56 pull request, 2026-12-13.
 - **Anything visual needs a picture.** A layout claim made from markup alone has been wrong before.
   Headless Chromium takes a screenshot of a page, including what ajax loads, with a command such as
   `chromium --headless=new --disable-gpu --hide-scrollbars --window-size=1400,1100 --virtual-time-budget=15000 --screenshot=out.png http://localhost:8081/hypatia/default/density`
