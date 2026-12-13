@@ -4,7 +4,6 @@ import glob
 import toml
 
 from hypatia.configs.file_paths import targets_web_dir
-from hypatia.sources.simbad.batch import get_star_data_batch
 
 
 name_prefixs = {
@@ -37,6 +36,12 @@ def convert_hwo_file(scr: str, dest: str, **kwargs):
 
 
 def read_all_targets_files():
+    # Imported here, not at the top: importing the star-name tools opens the star-name collection, loads
+    # all of it and prunes its old records. The website's API imports this module only for the two sets
+    # above (through pipeline/summary.py) and must not touch that collection; the data pipeline, which calls
+    # this function, still does (the owner's decision, 2026-12-13).
+    from hypatia.sources.simbad.batch import get_star_data_batch
+
     toml_files = list(glob.glob(os.path.join(targets_web_dir, '*.toml')))
     target_data = {}
     for toml_file in toml_files:

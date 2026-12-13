@@ -6,7 +6,6 @@ from warnings import warn
 
 from hypatia.tools.table_read import ClassyReader
 from hypatia.tools.color_text import catalog_name_text
-from hypatia.sources.simbad.batch import get_star_data_batch
 from hypatia.configs.source_settings import allowed_name_types
 from hypatia.tools.exceptions import ElementNameErrorInCatalog
 from hypatia.elements import element_rank, ElementID, iron_id, iron_ii_id, iron_nlte_id
@@ -65,6 +64,12 @@ def get_catalogs(from_scratch=False, catalogs_file_name=None, local_abundance_di
 class Catalog:
     def __init__(self, catalog_name, long_name, norm_key, catalogs_file_name='', verbose=False,
                  local_abundance_dir=None):
+        # Imported here, not at the top: importing the star-name tools opens the star-name collection, loads
+        # all of it and prunes its old records. The website's API imports this module only for solar_norm_dict
+        # (through pipeline/abund_cat.py) and must not touch that collection; reading a catalog still does
+        # (the owner's decision, 2026-12-13).
+        from hypatia.sources.simbad.batch import get_star_data_batch
+
         self.catalog_name = catalog_name
         self.verbose = verbose
         if self.verbose:
