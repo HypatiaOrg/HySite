@@ -13,7 +13,7 @@ xaxis_log = dict(log=True, logstate=session.xaxislog) if page.get('log') else {}
 yaxis_log = dict(log=True, logstate=session.yaxislog) if page.get('log') else {}
 zaxis_log = dict(log=True, logstate=session.zaxislog) if page.get('log') else {}
 }}
-{{# the plot box is at least the plain figure's 750 by 625 and grows with the figure: the three plots of the data keep one data area and the histograms, the colour bar and the legend add to the figure around it (models/plot_plotly.py figure_geometry, 2026-12-06); the settings form floats beside the box while the window has room, under it otherwise }}
+{{# the plot box is at least the plain figure's 750 by 625 and grows with the figure: the colour bar and the legend add to the figure around the data area, the histograms along the axes do not (they shrink the area inside the same figure, models/plot_plotly.py figure_geometry, 2026-12-13); the settings form floats beside the box while the window has room, under it otherwise }}
 <div style="float:left;min-width:{{=PLOT_WIDTH}}px">
 <div style="min-width:{{=PLOT_WIDTH}}px;min-height:{{=PLOT_HEIGHT}}px;display:table;font-size:20px;font-weight:bold;margin-bottom:20px">
     <div style="display:table-cell;vertical-align:middle;text-align:center;background:#dddddd;min-height:{{=PLOT_HEIGHT}}px" id="{{=page['container']}}">

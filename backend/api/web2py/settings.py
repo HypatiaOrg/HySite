@@ -15,7 +15,7 @@ from hypatia.configs.website_settings import (COLOR_PALETTES, DEFAULT_COLOR_PALE
 
 # the figure settings of hypatia.configs.website_settings that the frontend draws with (its section "the figures")
 FIGURE_SETTINGS = ['PLOT_WIDTH', 'PLOT_HEIGHT', 'PLOT_MARGIN_LEFT', 'AXIS_FONT_SIZE', 'DATA_HEIGHT', 'MARGIN_TOP',
-                   'MARGIN_RIGHT', 'MARGIN_BOTTOM', 'HISTOGRAM_STRIP', 'HISTOGRAM_GAP', 'HISTOGRAM_OPACITY',
+                   'MARGIN_RIGHT', 'MARGIN_BOTTOM', 'HISTOGRAM_STRIP', 'HISTOGRAM_GAP', 'HISTOGRAM_MARGIN_RIGHT', 'HISTOGRAM_OPACITY',
                    'COLORBAR_SIDE', 'COLORBAR_SIDE_GAP', 'COLORBAR_THICKNESS', 'LEGEND_ROW', 'LEGEND_PER_ROW',
                    'DENSITY_BOTTOM', 'COLORBAR_GAP']
 

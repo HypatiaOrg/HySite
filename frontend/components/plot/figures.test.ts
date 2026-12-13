@@ -136,31 +136,57 @@ describe("the one view of the data (2026-12-06)", () => {
         density: densityFigure({...density, show_xyhist: false}, false)!,
         "density with histograms": densityFigure(density, false)!,
     };
-    test("the data area is 650 by 509 px at the same place in every figure, histograms or not", () => {
+    test("the data area is 650 by 509 px at the same place in every figure without histograms", () => {
         for (const figure of Object.values(figures)) {
-            const area = dataArea(figure);
-            expect(area.w).toBe(DATA_WIDTH);
-            expect(area.h).toBe(DATA_HEIGHT);
-            expect(area.left).toBe(PLOT_MARGIN_LEFT);
-            expect(area.top).toBe(50 + (figure.layout.xaxis?.domain ? 143 : 0));
+            if (figure.layout.xaxis?.domain) continue;
+            expect(dataArea(figure)).toEqual({left: PLOT_MARGIN_LEFT, top: 50, w: DATA_WIDTH, h: DATA_HEIGHT});
         }
         expect(figureGeometry(false).width).toBe(750);
         expect(figureGeometry(false).height).toBe(625);
     });
+    test("the histograms shrink the data area inside the same figure, keeping its shape (2026-12-13)", () => {
+        // the figure is the size it is without the histograms, so the settings form beside it does not move
+        for (const [plain, withHistograms] of [
+            ["scatter", "scatter with histograms"],
+            ["scatter with a colour axis", "scatter with a colour axis and histograms"],
+            ["targets", "targets with histograms"],
+            ["density", "density with histograms"],
+        ] as Array<[keyof typeof figures, keyof typeof figures]>) {
+            expect(figures[withHistograms].layout.width).toBe(figures[plain].layout.width);
+            expect(figures[withHistograms].layout.height).toBe(figures[plain].layout.height);
+            // a strip of 130 px and a gap of 13 above the area: 509 - 143 = 366 px tall, and as wide as its
+            // shape makes it, 366 * 650 / 509
+            const area = dataArea(figures[withHistograms]);
+            expect(area).toEqual({left: PLOT_MARGIN_LEFT, top: 50 + 143, w: 467, h: 366});
+            const [xd, yd] = [figures[withHistograms].layout.xaxis!.domain!, figures[withHistograms].layout.yaxis!.domain!];
+            const m = figures[withHistograms].layout.margin as {l: number; r: number; t: number; b: number};
+            const extentW = figures[withHistograms].layout.width! - m.l - m.r,
+                extentH = figures[withHistograms].layout.height! - m.t - m.b;
+            expect((extentW * xd[1]) / (extentH * yd[1])).toBeCloseTo(DATA_WIDTH / DATA_HEIGHT);
+        }
+        // the strip beside the area ends 15 px from the figure's edge (histogram_margin_right), nearer than the 30 of a plain figure
+        const geometry = figureGeometry(true);
+        expect(geometry.margin.r).toBe(15);
+        expect(geometry.width).toBe(750);
+        expect(geometry.histX[1]).toBe(1);
+        expect(geometry.histY[1]).toBe(1);
+    });
     test("a colour axis puts its bar beside the plot, as tall as the data area, in a wider right margin (2026-12-06)", () => {
         expect(hasColorAxis(scatter)).toBe(false);
         expect(hasColorAxis(coloured)).toBe(true);
-        for (const [showHist, extentW, extentH] of [
+        // the figure is 750 px and the bar's room wide, histograms or not; with them the plot's extent reaches
+        // 15 px further right and the data area, and so the bar, is 366 px tall
+        for (const [showHist, extentW, dataH] of [
             [false, 650, 509],
-            [true, 793, 652],
+            [true, 665, 366],
         ] as Array<[boolean, number, number]>) {
             const figure = scatterFigure(coloured, false, {showHist})!;
-            expect(figure.layout.width).toBe(70 + extentW + 30 + COLORBAR_SIDE);
+            expect(figure.layout.width).toBe(750 + COLORBAR_SIDE);
             const bar = (figure.data[0] as {marker: {colorbar: Record<string, unknown>}}).marker.colorbar;
             expect(bar.title).toEqual({text: "Effective Temperature", side: "right"});
             expect(bar.x).toBeCloseTo(1 + 15 / extentW);
             expect(bar.y).toBe(0);
-            expect(bar.len).toBeCloseTo(509 / extentH);
+            expect(bar.len).toBeCloseTo(dataH / 509);
             expect(bar.thickness).toBe(20);
             expect([bar.xpad, bar.ypad]).toEqual([0, 0]);
         }

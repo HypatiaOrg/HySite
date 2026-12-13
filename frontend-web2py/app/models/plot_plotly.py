@@ -22,19 +22,28 @@ import plotly.graph_objects as go
 
 
 def figure_geometry(show_hist: bool, bottom_extra: int = 0, right_extra: int = 0) -> dict:
-    """The figure's width, height and margins around the fixed data area, and the paper domains of the data
-    axes and of the histograms' count axes: with show_hist the plot grows by a strip and a gap above and
-    beside the data area; bottom_extra is room under the x axis title (the Density Map's colour bar, the
-    Target Lists legend), right_extra room beside the plot (the Scatter plot's colour bar). Every figure of the
-    three plots is laid out by this, so their data areas coincide."""
-    extent_w = DATA_WIDTH + (HISTOGRAM_GAP + HISTOGRAM_STRIP if show_hist else 0)
-    extent_h = DATA_HEIGHT + (HISTOGRAM_GAP + HISTOGRAM_STRIP if show_hist else 0)
-    margin = dict(l=PLOT_MARGIN_LEFT, r=MARGIN_RIGHT + right_extra, t=MARGIN_TOP, b=MARGIN_BOTTOM + bottom_extra)
+    """The figure's width, height and margins, and the paper domains of the data axes and of the histograms'
+    count axes. The figure is one size with the histograms on or off, so the settings form beside it stays where
+    it is: with show_hist the data area is drawn smaller inside the same figure, keeping its aspect ratio, with
+    a strip of HISTOGRAM_STRIP px above it and a strip beside it that takes the width left over, to
+    HISTOGRAM_MARGIN_RIGHT px from the figure's edge (the project scientist's request, 2026-12-13; until then
+    the area kept its size and the figure grew). bottom_extra is room under the x axis title (the Density Map's
+    colour bar, the Target Lists legend), right_extra room beside the plot (the Scatter plot's colour bar).
+    Every figure of the three plots is laid out by this, so their data areas coincide."""
+    margin_right = HISTOGRAM_MARGIN_RIGHT if show_hist else MARGIN_RIGHT
+    extent_w, extent_h = PLOT_WIDTH - PLOT_MARGIN_LEFT - margin_right, DATA_HEIGHT
+    data_w, data_h = DATA_WIDTH, DATA_HEIGHT
+    if show_hist:
+        # the largest area of the data area's shape that leaves a gap and a strip above it and beside it
+        strips = HISTOGRAM_GAP + HISTOGRAM_STRIP
+        scale = min((extent_w - strips) / DATA_WIDTH, (extent_h - strips) / DATA_HEIGHT)
+        data_w, data_h = DATA_WIDTH * scale, DATA_HEIGHT * scale
+    margin = dict(l=PLOT_MARGIN_LEFT, r=margin_right + right_extra, t=MARGIN_TOP, b=MARGIN_BOTTOM + bottom_extra)
     return dict(
         width=PLOT_MARGIN_LEFT + extent_w + margin['r'], height=MARGIN_TOP + extent_h + margin['b'],
         margin=margin, extent=(extent_w, extent_h),
-        points_x=[0, DATA_WIDTH / extent_w], points_y=[0, DATA_HEIGHT / extent_h],
-        hist_x=[(DATA_WIDTH + HISTOGRAM_GAP) / extent_w, 1], hist_y=[(DATA_HEIGHT + HISTOGRAM_GAP) / extent_h, 1],
+        points_x=[0, data_w / extent_w], points_y=[0, data_h / extent_h],
+        hist_x=[(data_w + HISTOGRAM_GAP) / extent_w, 1], hist_y=[(data_h + HISTOGRAM_GAP) / extent_h, 1],
     )
 # the Bokeh marker names of the catalog summary's target metadata, as Plotly symbols
 MARKERS = {'circle': 'circle', 'square': 'square', 'diamond': 'diamond', 'triangle': 'triangle-up',
@@ -434,7 +443,10 @@ def create_plotly_hist(series: list[dict], edges: list[float], x_range: list[flo
         x_range = x_range[::-1]
     fig.update_xaxes(range=x_range, **axis_style(labels['xaxis'], do_gridlines))
     fig.update_yaxes(range=[0, max_hist_all * 1.20], **axis_style(labels['yaxis'], do_gridlines))
-    fig.update_layout(barmode='overlay', bargap=0, annotations=[citation()])
+    # the legend in the top left corner of the plot area, over the headroom above the bars: by default Plotly put
+    # it outside the top right corner, where the figure's edge cut it off (the project scientist's request, 2026-12-13)
+    fig.update_layout(barmode='overlay', bargap=0, annotations=[citation()],
+                      legend=dict(x=0.01, xanchor='left', y=0.99, yanchor='top', bgcolor='rgba(255,255,255,0.8)'))
     return figure_html(fig, div_id='hist-plot')
 
 

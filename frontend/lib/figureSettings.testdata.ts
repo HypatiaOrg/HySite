@@ -14,6 +14,7 @@ export const testFigureSettings: FigureSettings = {
     margin_bottom: 66,
     histogram_strip: 130,
     histogram_gap: 13,
+    histogram_margin_right: 15,
     histogram_opacity: 0.5,
     colorbar_side: 105,
     colorbar_side_gap: 15,

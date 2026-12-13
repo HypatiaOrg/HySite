@@ -6,6 +6,8 @@
 # With bins_with_toggle the bin size boxes only matter to the histograms the toggle shows (the scatter and targets
 # pages; the density map's bins are its cells), so they show and hide with it, in the browser as soon as it is
 # clicked and before the plot refreshes. Their values stay in the session meanwhile, and come back with the boxes.
+# The click shows a box as the flex row the page draws it as: jQuery's own toggle() showed it as an inline block,
+# which put the X and Y boxes on one line (the project scientist's report, 2026-12-13).
 # A form of its own: refresh() and toggle_vars collect every form's fields, and the page's script makes Enter in a
 # box apply it in place (the form never posts). The bin size rule is the API's (api.web2py.density.BIN_TAGS).
 # The form starts where the plot area does (the figures' left margin, models/plot_plotly.py), in line with the y axis.
@@ -21,7 +23,7 @@ bins_shown = (not bins_with_toggle) or bool(session[plot_controls['toggle']])
     <div style="display:flex;justify-content:space-between;align-items:center;width:{{=ROW_WIDTH}}px;margin-bottom:8px">
         {{if plot_controls.get('toggle'):}}
         <div class="checkbox" style="margin:0">
-            <label><input type="checkbox" {{if session[plot_controls['toggle']]:}}checked="checked"{{pass}} id="{{=plot_controls['toggle']}}" name="{{=plot_controls['toggle']}}" onchange="{{if bins_with_toggle:}}$('.bin-size').toggle(this.checked);{{pass}}refresh()"> Show X and Y histograms</label>
+            <label><input type="checkbox" {{if session[plot_controls['toggle']]:}}checked="checked"{{pass}} id="{{=plot_controls['toggle']}}" name="{{=plot_controls['toggle']}}" onchange="{{if bins_with_toggle:}}$('.bin-size').css('display', this.checked ? 'flex' : 'none');{{pass}}refresh()"> Show X and Y histograms</label>
         </div>
         {{pass}}
         {{if plot_controls.get('palette'):}}
