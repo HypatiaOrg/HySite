@@ -19,9 +19,14 @@ services:
             retries: 5
             start_period: 40s
         environment:
-            # These *INITDB* variables only used when the database is first initialized
-            MONGO_INITDB_ROOT_USERNAME: "${MONGO_USERNAME:-admin}"
-            MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:-super-not-secure}"
+            # The database's root user. MongoDB itself reads these *INITDB* variables only when the
+            # database is first initialized; after that they are how a script inside this container logs
+            # in as root (the certificate reload in HyRoute's bash/restart.sh does).
+            # MONGO_ROOT_USERNAME and MONGO_ROOT_PASSWORD, when .env sets them, keep the root user here
+            # while MONGO_USERNAME and MONGO_PASSWORD give the API a user that can only read
+            # (backend/db_admin.py makes one). Without them the root user is MONGO_USERNAME, as before.
+            MONGO_INITDB_ROOT_USERNAME: "${MONGO_ROOT_USERNAME:-${MONGO_USERNAME:-admin}}"
+            MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:-${MONGO_PASSWORD:-super-not-secure}}"
             # MongoDB 8.0.30+, 8.3 and 9.0 refuse to start on Linux kernels 6.19 to 7.0.13 (SERVER-121912):
             # their memory allocator's per-CPU caches use the kernel's rseq interface, which changed in 6.19.
             # The image's default (rseq=0) hands rseq to the allocator. rseq=1 keeps it in glibc, so the
