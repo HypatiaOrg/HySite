@@ -507,7 +507,22 @@ def documentation_checks(frontend: str, base_url: str) -> list[tuple]:
 
     help_page, about_page, api_page = (
         ("/help", "/about", "/api") if frontend == "next" else ("/hypatia/default/help", "/hypatia/default/about", "/hypatia/default/api"))
+    # the id of the Help page's section on reporting a problem or requesting a feature, on each site
+    issues_anchor = "issues" if frontend == "next" else "h.issue-reports"
+
+    def help_links_arrive(body: str) -> str | None:
+        """Every link to a section of the Help page names a heading the Help page has: the API page sends
+        visitors to the section on reporting a problem or requesting a feature (the owner's request,
+        2026-12-13), and a renamed heading id would leave the link at the top of the page."""
+        anchors = set(re.findall(r'href="' + re.escape(help_page) + r'#([^"]+)"', body))
+        if issues_anchor not in anchors:
+            return "no link to the Help page's section on reporting a problem"
+        help_body = fetch(base_url + help_page)[1].decode()
+        missing = sorted(anchor for anchor in anchors if f'id="{anchor}"' not in help_body)
+        return f"the Help page has no heading with the id {missing}" if missing else None
+
     return [
+        (api_page, help_links_arrive),
         (help_page, mentions(*help_words)),
         (about_page, mentions("mas/yr", "planetary radius", "planetary orbital inclination")),
         (api_page, api_examples_answer),
