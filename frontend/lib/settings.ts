@@ -12,6 +12,29 @@ export type SettingsField = {
     default?: string | boolean | Array<string>;
 };
 
+// the figures' sizes and places, in pixels but for the opacity, under the names website_settings.py gives them
+export type FigureSettings = Record<
+    | "axis_font_size"
+    | "colorbar_gap"
+    | "colorbar_side"
+    | "colorbar_side_gap"
+    | "colorbar_thickness"
+    | "data_height"
+    | "density_bottom"
+    | "histogram_gap"
+    | "histogram_opacity"
+    | "histogram_strip"
+    | "legend_per_row"
+    | "legend_row"
+    | "margin_bottom"
+    | "margin_right"
+    | "margin_top"
+    | "plot_height"
+    | "plot_margin_left"
+    | "plot_width",
+    number
+>;
+
 export type SettingsSchema = {
     defaults: Record<string, string | boolean | Array<string>>;
     toggles: Array<string>;
@@ -21,6 +44,8 @@ export type SettingsSchema = {
     // the words and colours the pages draw with (hypatia.configs.website_settings)
     words?: {log_bins_warning?: string};
     colors?: {hypatia_purple?: string};
+    // the sizes and places of what the plot pages draw (the same file, the section "the figures")
+    figure: FigureSettings;
 };
 
 // the most filters a request may carry (filter1 .. filterN), as the API's model says
