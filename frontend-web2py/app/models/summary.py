@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import urllib.parse
 import urllib.request
@@ -93,6 +94,22 @@ DENSITY_BIN_TAGS = settings_data['fields']['xhist_bin_size']['keywords']
 # the words and colours the plots draw with, as the website's settings name them (hypatia.configs.website_settings)
 LOG_BINS_WARNING = settings_data['words']['log_bins_warning']
 HYPATIA_PURPLE = settings_data['colors']['hypatia_purple']
+# the sizes and places of what the plot pages draw (the section "the figures" of the same file): the templates and
+# the functions of plot_plotly.py use them under these names. They are read here, not in plot_plotly.py, since
+# that model loads before this one
+FIGURE = settings_data['figure']
+PLOT_WIDTH, PLOT_HEIGHT, PLOT_MARGIN_LEFT = FIGURE['plot_width'], FIGURE['plot_height'], FIGURE['plot_margin_left']
+AXIS_FONT_SIZE = FIGURE['axis_font_size']
+DATA_HEIGHT = FIGURE['data_height']
+MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM = FIGURE['margin_top'], FIGURE['margin_right'], FIGURE['margin_bottom']
+# the data area's width: the plain figure's, less its left and right margins
+DATA_WIDTH = PLOT_WIDTH - PLOT_MARGIN_LEFT - MARGIN_RIGHT
+HISTOGRAM_STRIP, HISTOGRAM_GAP = FIGURE['histogram_strip'], FIGURE['histogram_gap']
+HISTOGRAM_OPACITY = FIGURE['histogram_opacity']
+COLORBAR_SIDE, COLORBAR_SIDE_GAP = FIGURE['colorbar_side'], FIGURE['colorbar_side_gap']
+COLORBAR_THICKNESS = FIGURE['colorbar_thickness']
+LEGEND_ROW, LEGEND_PER_ROW = FIGURE['legend_row'], FIGURE['legend_per_row']
+DENSITY_BOTTOM, COLORBAR_GAP = FIGURE['density_bottom'], FIGURE['colorbar_gap']
 
 for name_handle, name_label in name_handles_labels.items():
     COL_PREFERRED_NAME[name_handle] = name_label
@@ -104,6 +121,11 @@ def is_true_string(value: str) -> bool:
 
 
 def build_periodic_table(table_id='pt', show_species: bool = False, allow_h: bool = False):
+    """The periodic table of buttons for a menu. table_id goes into the buttons' ids, classes and onclick
+    handlers as it is: dropdown() only accepts the ids the pages use, and this refuses anything but a plain
+    word in case another caller is added (security review, 2026-12-07)."""
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', table_id):
+        raise ValueError(f'The table id {table_id!r} is not a plain word')
     supported_elements = list(h_appended_names)
     supported_elements_set = set(h_appended_names_set)
     if allow_h:

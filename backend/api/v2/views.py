@@ -1,9 +1,10 @@
 from django.views import View
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse
 
 from core.settings import DEBUG
 from api.web2py.data_process import (graph_settings_from_request, graph_query_pipeline_web2py,
                                      histogram_format)
+from api.web2py.views import bad_request, bad_request_for_unknown_parameter
 from api.v2.data_process import (normalizations_v2, available_elements_v2, available_catalogs_v2, get_star_data_v2,
                                  get_abundance_data_v2, element_parse_v2, get_norm_key, max_unique_star_names, nea_v2,
                                  get_norm_data)
@@ -43,18 +44,16 @@ class Composition(View):
         elements_list = request.GET.getlist('element', None)
         solar_norms_list = request.GET.getlist('solarnorm', None)
         if not all([star_names_list, elements_list]):
-            return HttpResponse(
-                'Invalid query parameters, expected three arrays (lists) of the same length named "name", "element", and "solarnorm" ',
-                status=400)
+            return bad_request(
+                'Invalid query parameters, expected three arrays (lists) of the same length named "name", "element", and "solarnorm" ')
         if not solar_norms_list:
             solar_norms_list = ['lodders09'] * len(star_names_list)
         # The Legacy API required three equal length lists of star names, elements, and solar normalizations.
         elif not (len(star_names_list) == len(elements_list) == len(solar_norms_list)):
-            return HttpResponse(
+            return bad_request(
                 f'Invalid query parameters, expected three arrays (lists) of the same length named "name", "element", '
                 f'and "solarnorm" got lengths {len(star_names_list)}, {len(elements_list)}, '
-                f'and {len(solar_norms_list)}',
-                status=400)
+                f'and {len(solar_norms_list)}')
         # since repeated values in the query are allowed, we need to make sure we only query unique values
         star_names_db_unique = set()
         element_ids_unique = set()
@@ -67,25 +66,24 @@ class Composition(View):
             # element names are parsed for the database and checked for validity
             element_id = element_parse_v2(element_str)
             if element_id is None:
-                return HttpResponse(
+                return bad_request(
                     f'Failed to parse the received element: {element_str}, '
-                    f'the parsing result was {element_id}', status=400)
+                    f'the parsing result was {element_id}')
             element_ids_unique.add(element_id)
             # solar norms are minimally parsed and checked for validity
             solarnorm_id = get_norm_key(solar_norm)
             if solarnorm_id is None:
-                return HttpResponse(
+                return bad_request(
                     f'Failed to parse the received solar norm: {solar_norm}, '
-                    f'the parsing result was {solarnorm_id}', status=400)
+                    f'the parsing result was {solarnorm_id}')
             solar_norms_unique.add(solarnorm_id)
             # These three parts of information will be used to map the database results to the user's requested list
             user_request_id = (star_name, element_str, solar_norm)
             db_result_id = (star_name_db_format, element_id, solarnorm_id)
             request_to_database_format[user_request_id] = db_result_id
         if max_unique_star_names < len(star_names_db_unique):
-            return HttpResponse(
-                f'Invalid query parameters, expected less than {max_unique_star_names} unique star names, got {len(star_names_list)}',
-                status=400)
+            return bad_request(
+                f'Invalid query parameters, expected less than {max_unique_star_names} unique star names, got {len(star_names_list)}')
         # order the results in the order the user requested
         user_packaged_results = get_abundance_data_v2(
             star_names_db_unique=star_names_db_unique,
@@ -101,8 +99,13 @@ class Composition(View):
 
 
 class Data(View):
+    @bad_request_for_unknown_parameter
     def get(self, request):
-        graph_settings = graph_settings_from_request(request.GET)
+        # The API page documents this endpoint as returning the scatter plot's values unless mode=hist is sent,
+        # and the parser only queries the y and z axes in scatter mode: without this default a request such as
+        # ?xaxis1=Fe&yaxis1=Si, the page's own example, answered with the x axis alone (issue #56, 2026-11-06).
+        # A mode in the request still overrides the default.
+        graph_settings = graph_settings_from_request(request.GET, mode='scatter')
         # get more settings about how to process the data
         graph_data, labels, to_v2, from_v2, _is_loggable, _unique_star_names \
             = graph_query_pipeline_web2py(graph_settings=graph_settings)
@@ -119,14 +122,23 @@ class Data(View):
                 'edges': edges.tolist(),
             })
         else:
+            # Each value is the star's name (and NEA name, when asked for) and one entry per axis, read from the
+            # field the axis asked for (from_v2). Renaming the fields to the axes (to_v2) lost an axis whenever
+            # two axes shared a field, [Fe/H] on both x and y, or on x and the colour: one field cannot carry
+            # two names, so the answer had one axis of data (found 2026-12-06).
+            values = []
+            for db_return in graph_data:
+                value = {key: item for key, item in db_return.items() if key not in to_v2}
+                value.update({axis: db_return[field] for axis, field in from_v2.items() if field in db_return})
+                values.append(value)
             return JsonResponse({
+                # "counts", as clients have read it, and "count", as the API page documents it and the histogram
+                # answer names it
                 'counts': len(graph_data),
+                'count': len(graph_data),
                 'labels': labels,
                 'solarnorm': get_norm_data(graph_settings['solarnorm_id']),
-                'values': [
-                    {to_v2[key] if key in to_v2.keys() else key: value for key, value in db_return.items()}
-                    for db_return in graph_data
-                ],
+                'values': values,
             })
 
 

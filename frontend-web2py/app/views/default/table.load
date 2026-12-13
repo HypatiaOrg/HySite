@@ -1,12 +1,18 @@
 <div class="table-box" style="width:100%;padding-left:10px;padding-right:20px;overflow-x:auto">{{# a little room between the window edges and the first and last columns, more on the right, clear of the scroll bar. A table wider than the page (many columns, the errors on) scrolls sideways inside this box instead of running off the page and under the scroll bar }}
+	{{# the table fills the page, as the live site's and the Next.js site's do (the owner's choice, 2026-12-06, after a }}
+	{{# content-sized, centred table of 2026-12-05 left most of a wide window empty); a table wider than the box scrolls }}
+	{{# in it. The spare width goes to the value columns: the name column is 1% wide (as narrow as its names, which stay }}
+	{{# on one line) and a reference column keeps its 260 px, so the References no longer spread the table (issue #56) }}
 	<table id="stars" class="table table-condensed table-striped stickyHeader" style="border-collapse: collapse;background:white">
 		<thead>
 			<tr>
-				{{# the first column (the star's name) is only as wide as its names: the table fills the page, and the browser }}
-				{{# would give the widest column the biggest share of the spare width, leaving the centred names afloat in it; }}
-				{{# the other columns share the spare width instead }}
+				{{# a value column takes its share of the page, as on the live site; a reference column is 260 px and its cells }}
+				{{# wrap (both width and min-width: a preferred width alone is squeezed to single words once the columns overflow }}
+				{{# the page, a minimum alone lets the column grow to its longest entry, unwrapped, when they do) }}
 				{{for column_index, cell in enumerate(columns):}}
-					<th style="text-align:center;border-bottom:2px solid {{=HYPATIA_PURPLE}}{{if column_index == 0:}};width:1%;white-space:nowrap{{pass}}">
+					{{# a reference column's cells wrap (a star measured by several catalogs lists them all), so one long list no }}
+					{{# longer widens every row of the column: issue #56 }}
+					<th style="text-align:center;border-bottom:2px solid {{=HYPATIA_PURPLE}}{{if column_index == 0:}};width:1%;white-space:nowrap{{elif cell.endswith("_ref"):}};width:260px;min-width:260px{{pass}}">
 						{{if cell.endswith("_err"):}}
 							<small style="color:#555">err</small>
 						{{elif cell.endswith("_ref"):}}
@@ -34,9 +40,11 @@
 							{{if not isinstance(cell, list):}}
                         		{{cell = [cell]}}
                     		{{pass}}
+							{{# a reference cell wraps within its column's width (the heading above); the other cells stay on one line }}
+							{{is_reference = col_name.endswith("_ref")}}
 							{{for subcell in cell:}}
 								<span style='display:block'>
-									<nobr>
+									{{if not is_reference:}}<nobr>{{pass}}
 										{{if col_name.endswith("_err") or col_name.endswith("_ref") or col_name == "aliases":}}
 											<small style='color:#666'>{{=subcell}}</small>
 										{{else:}}
@@ -47,7 +55,7 @@
 												<span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>
 											</a>
 										{{pass}}
-									</nobr>
+									{{if not is_reference:}}</nobr>{{pass}}
 								</span>
 							{{pass}} <!-- end subcell in single cell for-loop -->
 						</td>
@@ -117,7 +125,8 @@ jQuery(document).ready(function ($) {
 			// over the box's padding box (its visible width, clear of the scroll bar), the clone's table shifted
 			// by the box's scroll, as the browser shows the table itself
 			stickyHeader.css({'left': box.offset().left - $(window).scrollLeft(), 'width': box[0].clientWidth, 'overflow': 'hidden'});
-			stickyHeader.find('table').css('margin-left', parseFloat(box.css('padding-left')) - box.scrollLeft());
+			// where the table is in the box (centred, or scrolled), so the clone's columns sit over the table's
+			stickyHeader.find('table').css('margin-left', $(table).offset().left - box.offset().left);
 			var currentPosition = $(window).scrollTop();
 			if (currentPosition > cutoffTop && currentPosition < cutoffBottom) {
 				stickyHeader.removeClass('hide');

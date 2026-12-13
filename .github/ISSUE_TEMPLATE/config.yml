@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/HypatiaOrg/HySite/wiki
+    about: How the site is built, deployed, and used by the Hypatia team.
+  - name: Help page
+    url: https://hypatiacatalog.com/hypatia/default/help
+    about: How the plots, the table and the controls work.
+  - name: API documentation
+    url: https://hypatiacatalog.com/hypatia/default/api
+    about: The endpoints, their parameters and examples.

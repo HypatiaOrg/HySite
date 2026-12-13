@@ -1,5 +1,7 @@
+from functools import wraps
+
 from django.views import View
-from django.http import JsonResponse, StreamingHttpResponse
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
@@ -7,13 +9,33 @@ from core.settings import DEBUG
 from api.v2.data_process import available_catalogs_v2, representative_error
 from api.web2py.table import table_from_request, table_download_lines, DOWNLOAD_FORMATS
 from api.web2py.settings import settings_schema
-from api.web2py.plots import axes_from_settings, group_targets, requested_target_handles, histogram_series
+from api.web2py.plots import axes_with_ranges, axes_from_settings, group_targets, requested_target_handles, histogram_series
 from api.web2py.density import density_data, marginal_bins, valid_points, histogram_edges
 from api.web2py.data_process import (home_data, units_and_fields_v2, stellar_param_types_v2, is_true_str,
                                      planet_param_types_v2, axis_planet_param_types_v2, ranked_string_params, plot_norms,
                                      graph_settings_from_request, graph_query_pipeline_web2py, histogram_format,
-                                     element_data, table_query_from_request, targets_metadata,
+                                     element_data, table_query_from_request, targets_metadata, UnknownParameter,
                                      )
+
+
+def bad_request(message: str) -> HttpResponse:
+    """A 400 with its message as plain text. Django's default content type is text/html, which made a message
+    that quoted the request a reflected XSS (the v2 composition endpoint, found by the deployment security
+    review of 2026-12-07); every 400 of the API goes through here."""
+    return HttpResponse(message, status=400, content_type='text/plain; charset=utf-8')
+
+
+def bad_request_for_unknown_parameter(view_method):
+    """A view method answers a request naming a parameter the catalog does not know with a 400 and the message,
+    as plain text, where the parser's error made a 500 (2026-12-07). The page menus only offer known names; a
+    client of the API, or a link with a name of its own, gets told what was wrong."""
+    @wraps(view_method)
+    def answer(self, request, *args, **kwargs):
+        try:
+            return view_method(self, request, *args, **kwargs)
+        except UnknownParameter as error:
+            return bad_request(str(error))
+    return answer
 
 
 class Web2pyHome(View):
@@ -74,9 +96,10 @@ def get_graph_data(settings, return_targets: bool = False):
         'star_count': star_count,
         'planet_count': planet_count,
         'is_loggable': is_loggable,
-        # the axis decisions the settings imply (api.web2py.plots)
-        'axes': axes_from_settings(settings, labels, is_loggable),
     }
+    # the axis decisions the settings imply, with the plotted range and type of each axis from every star of the
+    # selection (api.web2py.plots): one rule for the scatter, targets and density plots
+    return_data['axes'] = axes_with_ranges(axes_from_settings(settings, labels, is_loggable), return_data['outputs'])
     # the bins of the optional histograms along the axes (api.web2py.density), from the points with both values
     _names, x_values, y_values = valid_points(return_data['outputs'])
     return_data['bins'] = marginal_bins(x_values, y_values, axis_mapping, settings)
@@ -94,6 +117,7 @@ def get_graph_data(settings, return_targets: bool = False):
 
 
 class ScatterView(View):
+    @bad_request_for_unknown_parameter
     def get(self, request):
         if DEBUG:
             print(request.get_full_path())
@@ -101,6 +125,7 @@ class ScatterView(View):
 
 
 class TargetsView(View):
+    @bad_request_for_unknown_parameter
     def get(self, request):
         if DEBUG:
             print(request.get_full_path())
@@ -109,6 +134,7 @@ class TargetsView(View):
 
 class DensityView(View):
     """The density page's data: the scatter points with the bins, range, colours and axes decided (api.web2py.density)."""
+    @bad_request_for_unknown_parameter
     def get(self, request):
         if DEBUG:
             print(request.get_full_path())
@@ -124,6 +150,7 @@ class DensityView(View):
 
 
 class HistView(View):
+    @bad_request_for_unknown_parameter
     def get(self, request):
         if DEBUG:
             print(request.get_full_path())
@@ -152,11 +179,13 @@ class TableView(View):
     as JSON or as a csv/tsv/psv download ('format'). Without it: the older column-wise data, kept for
     existing clients. POST takes the same settings as a form body, for long star lists.
     """
+    @bad_request_for_unknown_parameter
     def get(self, request):
         if DEBUG:
             print(request.get_full_path())
         return self.table(request.GET)
 
+    @bad_request_for_unknown_parameter
     def post(self, request):
         return self.table(request.POST)
 

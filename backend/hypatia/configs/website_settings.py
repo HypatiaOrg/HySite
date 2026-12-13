@@ -58,8 +58,56 @@ BIN_SIZE_CUT = 'Showing 1 bin, the plotted range'
 # the range of the bins: the whole data, a number of standard deviations about the mean, or a manual range
 RANGE_MODES = ['full data', 'std dev', 'manual']
 DEFAULT_SIGMA = 4.0
+# the plotted range of an axis of the Scatter, Target Lists and Density Map plots: the data's lowest and highest
+# value, padded by this fraction of their difference on each side. One rule for the three plots, from every star of
+# the selection, so the three show the same view of the data and can be laid over each other (the owner's choice,
+# 2026-12-06, answering question 2 of the issue #56 reply; the Scatter plot had padded by this fraction since the
+# Bokeh plots)
+AXIS_RANGE_MARGIN = 0.1
 # the histogram page's series: a key, its legend label and its colour
 HISTOGRAM_SERIES = [('all', 'All Hypatia', 'maroon'), ('exo_hosts', 'Exo-Hosts', 'orange')]
+
+# ----- the figures: the sizes and places of what the plot pages draw, in pixels unless said otherwise. The API
+# serves them with its settings (api.web2py.settings, "figure") and the frontend draws with them, keeping no copy
+# (moved here from the frontend's plot_plotly.py at the review of 2026-12-13, so that they can be found)
+# the plain figure, the histogram page's: its width and height, and the left margin, where the y axis line is
+# (the pages' controls line up with it)
+PLOT_WIDTH = 750
+PLOT_HEIGHT = 625
+PLOT_MARGIN_LEFT = 70
+# the axis titles and tick labels: the 12pt of the Bokeh plots
+AXIS_FONT_SIZE = 16
+# The data area of the Scatter, Target Lists and Density Map plots: one size and one place in the figure for
+# all three, whatever is drawn around it (the histograms along the axes, the colour bar, the legend), so the
+# three plots show the same view of the data and can be laid over each other (the owner's choice, 2026-12-06,
+# answering question 1 of the issue #56 reply; the API decides the axis ranges by one rule for the same reason).
+# The area is what the Scatter plot had in its 750 by 625 figure: 650 by 509 px (the width is PLOT_WIDTH less the
+# left and right margins), the y axis line at x = 70 and the top of the area 50 px down. The figure grows around
+# it: a histogram strip of HISTOGRAM_STRIP px above and beside it, HISTOGRAM_GAP px off, and below it a colour bar
+# or legend rows in the bottom margin
+DATA_HEIGHT = 509
+MARGIN_TOP = 50
+MARGIN_RIGHT = 30
+# the bottom margin holds the tick labels and the axis title
+MARGIN_BOTTOM = 66
+HISTOGRAM_STRIP = 130
+HISTOGRAM_GAP = 13
+# the Target Lists plot's histograms, one per list, drawn over each other: how opaque each is (0 to 1)
+HISTOGRAM_OPACITY = 0.5
+# the Scatter plot's colour bar (a z axis): room beside the plot in the right margin for the bar, COLORBAR_SIDE_GAP
+# px off the plot, its tick labels and its title; the bar is as tall as the data area. Until 2026-12-06 the bar
+# lay 0.4 of the plot tall at the plot's edge, and once the margins stopped growing for it (the one view of the
+# data) its labels and title were cut off at the figure's edge
+COLORBAR_SIDE = 105
+COLORBAR_SIDE_GAP = 15
+COLORBAR_THICKNESS = 20
+# the Target Lists legend under the plot: the height of one row, and the entries in a row
+LEGEND_ROW = 22
+LEGEND_PER_ROW = 5
+# the Density Map's bottom margin beyond the other plots': the colour bar, its title and, on a line of its own,
+# the "Hypatia Catalog <date>" note; the bar's top sits COLORBAR_GAP px under the data area
+DENSITY_BOTTOM = 94
+COLORBAR_GAP = 56.55
 
 # ----- the colours
 HYPATIA_PURPLE = '#4e11b7'

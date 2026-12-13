@@ -6,11 +6,14 @@ frontend only draws what comes back.
 Until October 2026 the targets grouping lived in web2py's plot code (models/plot_bokeh.py,
 create_bokeh_targets); it moved here unchanged, so the plots are the same point for point.
 """
+import math
+
 from api.web2py.data_process import targets_metadata, is_true_str, histogram_format
 from api.web2py.table import TARGET_HANDLE_SETTINGS
 
-# the histogram's series and their colours: the website's choices (hypatia.configs.website_settings)
-from hypatia.configs.website_settings import HISTOGRAM_SERIES
+# the histogram's series and their colours, and the padding of a plotted range: the website's choices
+# (hypatia.configs.website_settings)
+from hypatia.configs.website_settings import HISTOGRAM_SERIES, AXIS_RANGE_MARGIN
 
 
 def requested_target_handles(settings) -> list[str]:
@@ -29,6 +32,44 @@ def axes_from_settings(settings, labels: dict[str, str], is_loggable: dict[str, 
             'inverse': is_true_str(settings.get(f'{axis}axisinv', 'false')),
         }
     return axes
+
+
+def axis_range(values: list, log: bool = False, inverse: bool = False) -> tuple[list[float] | None, str]:
+    """The plotted range and type of one axis of the Scatter, Target Lists and Density Map plots, from every
+    value the selection has on it: the lowest and highest value padded by AXIS_RANGE_MARGIN of their difference
+    on each side (a single value gets one unit each side); reversed when inverted. A logarithmic axis starts at
+    its smallest positive value and the range is in powers of ten, as Plotly wants it; with no positive value
+    the axis is linear. One rule, decided here, so the three plots show the same view of the same selection
+    and can be laid over each other (the owner's choice, 2026-12-06). None without values."""
+    finite = [float(value) for value in values if value is not None and math.isfinite(float(value))]
+    if not finite:
+        return None, 'linear'
+    low, high = min(finite), max(finite)
+    if low == high:
+        low, high = low - 1, high + 1
+    pad = AXIS_RANGE_MARGIN * (high - low)
+    low, high = low - pad, high + pad
+    axis_type = 'linear'
+    if log:
+        positive = [value for value in finite if value > 0]
+        if positive:
+            low, high = math.log10(min(positive)), math.log10(max(high, max(positive)))
+            axis_type = 'log'
+    return ([high, low] if inverse else [low, high]), axis_type
+
+
+def axes_with_ranges(axes: dict[str, dict], outputs: dict) -> dict[str, dict]:
+    """The axes (axes_from_settings) with the plotted range and type of each axis that has values in outputs
+    (axis_range): "range" and "type" beside "label", "log" and "inverse"."""
+    ranged = {}
+    for axis_str, axis in axes.items():
+        values = outputs.get(axis_str)
+        if values is None:
+            ranged[axis_str] = dict(axis)
+            continue
+        plotted, axis_type = axis_range(values, log=axis['log'], inverse=axis['inverse'])
+        ranged[axis_str] = dict(axis, range=plotted, type=axis_type)
+    return ranged
 
 
 def layer_options(group: str, metadata: dict) -> dict:
