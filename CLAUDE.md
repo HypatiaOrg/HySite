@@ -39,6 +39,9 @@ notes belong in `CLAUDE.local.md` beside it, which git ignores.
   changing a default a beginner relies on.
 - Leave a hand-off note when a session ends mid-task: what is done, what is in flight, what the next
   session should do first.
+- There is a credentialed repository outside of this sandbox. 
+  The code can be pushed and pulled to that repository used by administrators of HypatiaCatalog. 
+  This is where write and administrative actions are preformed by human credentialed users.
 
 ## Verify everything on a running site
 
