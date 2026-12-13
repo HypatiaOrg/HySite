@@ -4,10 +4,13 @@ Make and delete the database's read-only users.
     python db_admin.py <user_name>                              can read every database (as before)
     python db_admin.py <user_name> --read public metadata.nea   can read only what is named
     python db_admin.py <user_name> --website                    can read only what the website reads
+    python db_admin.py <user_name> --cert-reload                may only tell MongoDB to re-read its certificate
     python db_admin.py <user_name> --delete
 
 It connects as the user in the environment (MONGO_USERNAME, MONGO_PASSWORD or CONNECTION_STRING), which
-must be allowed to create users: the database's root user. The new user's settings are written to
+must be allowed to create users: the database's root user. Where the environment holds a user that only
+reads, as the website's container does on the server, add --admin-login to be asked for the root user's
+name and password instead; they are used for this run and kept nowhere. The new user's settings are written to
 <user_name>.env, ready to be copied into a .env file; the password is never printed.
 """
 import os
@@ -37,8 +40,60 @@ WEBSITE_SCOPES = ['public', 'metadata.nea']
 READ_ANY_DATABASE = [{'role': 'readAnyDatabase', 'db': 'admin'}]
 
 
+# the login this tool works with: the environment's, unless --admin-login asked for another
+admin_connection_string = connection_string
+
+
 def admin_db():
-    return pymongo.MongoClient(connection_string, tls=CLIENT_TLS)['admin']
+    return pymongo.MongoClient(admin_connection_string, tls=CLIENT_TLS)['admin']
+
+
+def cert_role_name(user_name: str) -> str:
+    """The name of the role that lets a user tell MongoDB to re-read its certificate; one role per user,
+    so deleting the user can delete it too."""
+    return f'{user_name}-cert'
+
+
+def new_password(password: str = None) -> str:
+    if password is None:
+        password = ''.join(secrets.choice(alphabet) for _ in range(100))
+    password = str(password)
+    if not password:
+        raise ValueError('Password must be a string')
+    return password
+
+
+def make_cert_reload_user(user_name: str, password: str = None, output_dir: str = '.'):
+    """Make a user that may do one thing: the rotateCertificates command, which makes MongoDB re-read its
+    certificate files without a restart. It can read no data and change nothing. It is for the server's
+    certificate script (HyRoute bash/restart.sh), so that the root user's password need not be kept on the
+    server for it (the owner's decision, 2026-12-13). Writes <user_name>.env into output_dir, with the two
+    lines for the server's .env."""
+    user_name = str(user_name)
+    if not user_name:
+        raise ValueError('User name must be a string')
+    password = new_password(password)
+    # written before the user is made, as for a read-only user
+    env_file_name = os.path.join(output_dir, f'{user_name}.env')
+    with open(os.open(env_file_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as env_file:
+        env_file.write(f'# Created on: {datetime.now()}\n')
+        env_file.write(f'#         by: {current_user}\n')
+        env_file.write('#     can do: rotateCertificates (re-read the certificate), nothing else\n')
+        env_file.write(f'MONGO_CERT_USERNAME={user_name}\n')
+        env_file.write(f'MONGO_CERT_PASSWORD={password}\n')
+    made_role = False
+    try:
+        admin_db().command('createRole', cert_role_name(user_name), roles=[],
+                           privileges=[{'resource': {'cluster': True}, 'actions': ['rotateCertificates']}])
+        made_role = True
+        create_user(user_name=user_name, password=password, roles=[{'role': cert_role_name(user_name), 'db': 'admin'}])
+    except Exception:
+        os.remove(env_file_name)
+        if made_role:
+            admin_db().command('dropRole', cert_role_name(user_name))
+        raise
+    print(f'Certificate-reload user created: {user_name} (can do: rotateCertificates, nothing else)')
+    print(f'Its settings are in {env_file_name}')
 
 
 def scope_role_name(user_name: str) -> str:
@@ -78,14 +133,10 @@ def create_user(user_name: str, password: str, roles: list[dict[str, str]]):
 def make_read_only_user(user_name: str, password: str = None, scopes: list[str] = None, output_dir: str = '.'):
     """Make a user that can only read: everything when scopes is None, otherwise only the databases and
     collections the scopes name. Writes <user_name>.env into output_dir."""
-    if password is None:
-        password = ''.join(secrets.choice(alphabet) for _ in range(100))
     user_name = str(user_name)
     if not user_name:
         raise ValueError('User name must be a string')
-    password = str(password)
-    if not password:
-        raise ValueError('Password must be a string')
+    password = new_password(password)
     if scopes is None:
         roles, privileges = READ_ANY_DATABASE, []
         can_read = 'every database'
@@ -125,13 +176,13 @@ def delete_user(user_name: str):
     result = db.command('dropUser', user_name)
     if result['ok'] == 0:
         raise ValueError(f'Failed to delete user: {result}')
-    try:
-        db.command('dropRole', scope_role_name(user_name))
-    except OperationFailure:
-        # the user had no collection-level role
-        pass
+    for role_name in (scope_role_name(user_name), cert_role_name(user_name)):
+        try:
+            db.command('dropRole', role_name)
+        except OperationFailure:
+            # the user had no role of this kind
+            pass
     print(f'User deleted: {user_name}')
-
 
 if __name__ == '__main__':
     import argparse
@@ -148,13 +199,28 @@ if __name__ == '__main__':
                              '(metadata.nea). Without this option the user may read every database.')
     parser.add_argument('-w', '--website', dest='for_website', action='store_true', default=False,
                         help=f"The website's user: the same as --read {' '.join(WEBSITE_SCOPES)}")
+    parser.add_argument('-c', '--cert-reload', dest='for_cert_reload', action='store_true', default=False,
+                        help='A user that may only tell MongoDB to re-read its certificate '
+                             '(for the certificate script of the server), and can read nothing.')
+    parser.add_argument('-a', '--admin-login', dest='admin_login', action='store_true', default=False,
+                        help="Ask for the root user's name and password, instead of using the login in the "
+                             'environment. They are used for this run only.')
     parser.add_argument('-o', '--output-dir', dest='output_dir', type=str, default='.',
                         help='The folder for <user_name>.env (default: this folder).')
     args = parser.parse_args()
     if args.for_website and args.scopes:
         parser.error('--website and --read are two ways to say what the user may read; give one')
+    if args.for_cert_reload and (args.for_website or args.scopes):
+        parser.error('--cert-reload makes a user that reads nothing; leave out --website and --read')
+    if args.admin_login:
+        admin_connection_string = get_connection_string(user=input("The root user's name: "),
+                                                        password=getpass("The root user's password: "),
+                                                        host=MONGO_HOST, port=MONGO_PORT)
     if args.do_delete:
         delete_user(user_name=args.user_name)
+    elif args.for_cert_reload:
+        make_cert_reload_user(user_name=args.user_name, output_dir=args.output_dir,
+                              password=getpass('Enter a password for the user: ') if args.input_password else None)
     else:
         if args.input_password:
             input_password = getpass('Enter a password for the user: ')

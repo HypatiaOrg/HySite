@@ -27,6 +27,11 @@ services:
             # (backend/db_admin.py makes one). Without them the root user is MONGO_USERNAME, as before.
             MONGO_INITDB_ROOT_USERNAME: "${MONGO_ROOT_USERNAME:-${MONGO_USERNAME:-admin}}"
             MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:-${MONGO_PASSWORD:-super-not-secure}}"
+            # A user that may only tell MongoDB to re-read its certificate (python db_admin.py <user_name>
+            # --cert-reload). When .env sets these, the certificate script (HyRoute's bash/restart.sh) logs
+            # in as this user, and the root user's password need not be kept on the server at all.
+            MONGO_CERT_USERNAME: "${MONGO_CERT_USERNAME:-}"
+            MONGO_CERT_PASSWORD: "${MONGO_CERT_PASSWORD:-}"
             # MongoDB 8.0.30+, 8.3 and 9.0 refuse to start on Linux kernels 6.19 to 7.0.13 (SERVER-121912):
             # their memory allocator's per-CPU caches use the kernel's rseq interface, which changed in 6.19.
             # The image's default (rseq=0) hands rseq to the allocator. rseq=1 keeps it in glibc, so the
