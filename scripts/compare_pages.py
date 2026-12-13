@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Capture every page and API response of a running HySite, and compare two captures.
 
-    python3 scripts/compare_pages.py capture next http://localhost:8081 before.json
+    python3 scripts/compare_pages.py capture next http://localhost:8083 before.json
     ...change something, or deploy...
-    python3 scripts/compare_pages.py capture next http://localhost:8081 after.json
+    python3 scripts/compare_pages.py capture next http://localhost:8083 after.json
     (web2py in place of next for the web2py frontend, on its own port or host)
     python3 scripts/compare_pages.py compare before.json after.json
 

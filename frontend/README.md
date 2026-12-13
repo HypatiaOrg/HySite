@@ -3,9 +3,10 @@
 The website's pages, ported from the web2py frontend (`frontend-web2py`) in October 2026. Both
 frontends run on the same API (`backend`, at `/hypatia/api/frontend/`): nginx (`nginx/default.conf`)
 serves web2py at hypatiacatalog.com and this frontend at new.hypatiacatalog.com, for people to try it
-before it takes over. For testing, the port picks the frontend: this one on nginx's port 80
-(http://localhost/), web2py on 8082 (http://localhost:8082/); on this host every old
-`/hypatia/default/` address redirects to the page here.
+before it takes over. For testing, the port picks the frontend: web2py on nginx's port 80
+(http://localhost/), this one on 8082 (http://localhost:8082/); on this host and port every old
+`/hypatia/default/` address redirects to the page here. This frontend's container runs only while the
+`next` compose profile is on: `scripts/next_frontend.sh on` and `off` switch it.
 
 A new page: write it under `app/<name>/page.tsx`, link it from `lib/urls.ts`
 and the menu (`components/Header.tsx`), and add it to `scripts/smoke_test.py` and `scripts/compare_pages.py`.

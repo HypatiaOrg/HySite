@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Check that a running HySite answers its main pages and API endpoints.
 
-    python scripts/smoke_test.py next http://localhost:8081      # the Next.js frontend
-    python scripts/smoke_test.py web2py http://localhost:8083    # the web2py frontend
+    python scripts/smoke_test.py http://localhost:8081           # the web2py frontend
+    python scripts/smoke_test.py next http://localhost:8083      # the Next.js frontend
 
 Two frontends share the API (nginx/default.conf): hypatiacatalog.com is the web2py frontend and
-new.hypatiacatalog.com the Next.js one; for testing, the Next.js frontend is on nginx's port 80 and
-web2py on its port 8082 (8081 and 8083 in the test stack). The first argument says which frontend's
-pages to check; the API checks are the same for both.
+new.hypatiacatalog.com the Next.js one; for testing, web2py is on nginx's port 80 and the Next.js
+frontend on its port 8082 (8081 and 8083 in the test stack). The first argument says which frontend's
+pages to check, web2py when it is left out (the server's update job calls this with the address alone);
+the API checks are the same for both.
 
 Waits up to --wait seconds for the site to come up, then requests each URL through nginx and checks
 the status code and the content. Exits with 1 if anything fails. Standard library only.
@@ -682,8 +683,9 @@ def wait_for_site(base_url: str, seconds: int) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Check a running HySite.")
-    parser.add_argument("frontend", choices=["next", "web2py"], help="which frontend the URL serves")
-    parser.add_argument("base_url", help="for example http://localhost:8081 (next) or http://localhost:8083 (web2py)")
+    parser.add_argument("frontend", choices=["next", "web2py"], nargs="?", default="web2py",
+                        help="which frontend the URL serves (web2py when left out)")
+    parser.add_argument("base_url", help="for example http://localhost:8081 (web2py) or http://localhost:8083 (next)")
     parser.add_argument("--wait", type=int, default=300, help="seconds to wait for the site to start")
     args = parser.parse_args()
     base_url = args.base_url.rstrip("/")

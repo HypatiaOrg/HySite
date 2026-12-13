@@ -46,7 +46,9 @@ The code is baked into the images: rebuild the service you changed before testin
 
 - **The test stack** runs against a sample database and needs no credentials:
   `docker compose -p hysite-test --env-file test.env -f compose.yaml -f compose.test.yaml up --build --detach`,
-  then `python3 scripts/smoke_test.py http://localhost:8081`. Run the smoke test after every change. Add
+  then `python3 scripts/smoke_test.py http://localhost:8081` for the web2py frontend and
+  `python3 scripts/smoke_test.py next http://localhost:8083` for the Next.js one. Both frontends live on
+  this branch and share the API: a fix goes to both, in one commit. Run the smoke tests after every change. Add
   a check for every behaviour you add or fix; check data as data (parse the JSON), not as a substring.
 - **A refactor must change nothing.** Capture every page and endpoint before and after with
   `scripts/compare_pages.py` and compare; read every difference and account for it. For a Plotly figure,

@@ -2,8 +2,8 @@
 # Used by the server's update job (HyRoute's update/update.sh) and to test by hand:
 #
 #   docker compose -p hysite-test --env-file test.env -f compose.yaml -f compose.test.yaml up --build --detach
-#   python scripts/smoke_test.py next http://localhost:8081
-#   python scripts/smoke_test.py web2py http://localhost:8083
+#   python scripts/smoke_test.py http://localhost:8081           (the web2py frontend)
+#   python scripts/smoke_test.py next http://localhost:8083      (the Next.js frontend)
 #   docker compose -p hysite-test --env-file test.env -f compose.yaml -f compose.test.yaml down --volumes
 #
 # The separate project name (-p), container names, network and port let this run next to a
@@ -44,7 +44,15 @@ services:
     nginx-hysite:
         container_name: !reset null
         # the frontend and backend hostnames nginx proxies to
-        depends_on: [web-to-py, next-frontend, django-api]
+        # (next-frontend only when its profile is on: test.env switches it on)
+        depends_on:
+            web-to-py:
+                condition: service_started
+            django-api:
+                condition: service_started
+            next-frontend:
+                condition: service_started
+                required: false
 
 volumes:
     mongo_test_data:

@@ -3,7 +3,7 @@
 // jQuery/Bootstrap upgrade and the page-load error fix of that day.
 //
 //   npm install playwright-core            (anywhere; then run from that folder, or set NODE_PATH)
-//   node scripts/browser_check.js http://localhost:8083 screenshots/some-folder
+//   node scripts/browser_check.js http://localhost:8081 screenshots/some-folder
 //
 // Needs a Chromium at /usr/bin/chromium (apt's chromium). Takes screenshots of each step into the folder given.
 // Exit code 1 if a check fails. The checks change the session's settings and put them back.
