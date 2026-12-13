@@ -1,6 +1,6 @@
 import numpy as np
 
-from hypatia.sources.tic.query import query_tic_data
+from hypatia.sources.tic.query import query_tic_data, TICNameNotResolved
 from hypatia.sources.simbad.ops import get_star_data
 from hypatia.object_params import ObjectParams, SingleParam
 from hypatia.sources.tic.db import TICStarCollection, primary_values
@@ -33,19 +33,34 @@ def get_tic_data(star_name: str) -> dict or None:
             # The star is not in the TIC sources queried before
             return None
     """ The Data was not found in the local sources, can we find it in the TIC sources?"""
-    # get the allowed star names from the TIC sources
-    for name_type in name_preference:
-        if name_type in simbad_doc.keys():
-            allowed_star_name = simbad_doc[name_type]
-            break
-    else:
+    # the star's names that can be used to query the TIC sources, the preferred kind first
+    allowed_star_names = [simbad_doc[name_type] for name_type in name_preference if name_type in simbad_doc.keys()]
+    if not allowed_star_names:
         # None of the star's names can be used to query the TIC sources, we cannot proceed
         return None
-    tic_dict = query_tic_data(allowed_star_name)
+    # Each name is tried until one finds the star. Until 2026-12-13 only the first was tried, and a name MAST
+    # could not resolve was recorded as 'this star is not in the TIC': that day, with SIMBAD's main server
+    # down, no Gaia DR2 name resolved, and stars that are in the TIC under their 2MASS names were recorded
+    # as absent. 'Not in the TIC' is now recorded only when MAST resolved a name and found no star there.
+    tic_dict = None
+    a_name_was_resolved = False
+    for allowed_star_name in allowed_star_names:
+        try:
+            tic_dict = query_tic_data(allowed_star_name)
+        except TICNameNotResolved:
+            continue
+        a_name_was_resolved = True
+        if tic_dict is not None:
+            break
     if tic_dict is None:
-        # The query failed to return any data
-        tic_collection.set_null_record(main_star_id)
-        print(f"  No TIC data found for main_star_id: {main_star_id}")
+        if a_name_was_resolved:
+            # The TIC was searched at the star's position and has nothing there
+            tic_collection.set_null_record(main_star_id)
+            print(f"  No TIC data found for main_star_id: {main_star_id}")
+        else:
+            # nothing is recorded, so the star is asked about again in the next run
+            print(f"  MAST could not resolve any name of main_star_id: {main_star_id} "
+                  f"({', '.join(allowed_star_names)}); the TIC was not searched and nothing is recorded")
         return None
     # parse the TIC data and add it to the local sources.
     found_params = set(tic_dict.keys()) & tic_data_wanted
