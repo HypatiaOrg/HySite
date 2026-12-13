@@ -10,9 +10,11 @@ import {
     settingsFromSearchParams,
     type SettingsSchema,
 } from "@/lib/settings";
+import {testFigureSettings} from "@/lib/figureSettings.testdata";
 
 // a small model like the API's settings/ endpoint serves
 const schema: SettingsSchema = {
+    figure: testFigureSettings,
     defaults: {
         xaxis1: "Fe",
         xaxis2: "H",

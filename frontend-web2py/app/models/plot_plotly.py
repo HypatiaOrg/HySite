@@ -16,28 +16,9 @@ from datetime import datetime
 import numpy as np
 import plotly.graph_objects as go
 
-PLOT_WIDTH = 750
-PLOT_MARGIN_LEFT = 70   # the figures' left margin: the y axis line is here (the pages' controls line up with it)
-PLOT_HEIGHT = 625
-AXIS_FONT_SIZE = 16  # pixels: the 12pt of the Bokeh plots
-# The data area of the Scatter, Target Lists and Density Map plots: one size and one place in the figure for
-# all three, whatever is drawn around it (the histograms along the axes, the colour bar, the legend), so the
-# three plots show the same view of the data and can be laid over each other (the owner's choice, 2026-12-06,
-# answering question 1 of the issue #56 reply; the API decides the axis ranges by one rule for the same reason).
-# The area is what the Scatter plot had in its 750 by 625 figure: 650 by 509 px, the y axis line at x = 70 and
-# the top of the area 50 px down. The figure grows around it: a histogram strip of HISTOGRAM_STRIP px above and
-# beside it, HISTOGRAM_GAP px off, and below it a colour bar or legend rows in the bottom margin
-DATA_WIDTH = PLOT_WIDTH - PLOT_MARGIN_LEFT - 30
-DATA_HEIGHT = 509
-MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM = 50, 30, 66   # the bottom one holds the tick labels and the axis title
-HISTOGRAM_STRIP, HISTOGRAM_GAP = 130, 13
-# the Scatter plot's colour bar (a z axis): room beside the plot in the right margin for the bar, COLORBAR_SIDE_GAP
-# px off the plot, its tick labels and its title; the bar is as tall as the data area. Until 2026-12-06 the bar
-# lay 0.4 of the plot tall at the plot's edge, and once the margins stopped growing for it (the one view of the
-# data) its labels and title were cut off at the figure's edge
-COLORBAR_SIDE, COLORBAR_SIDE_GAP, COLORBAR_THICKNESS = 105, 15, 20
-LEGEND_ROW = 22   # px: one row of the Target Lists legend under the plot
-LEGEND_PER_ROW = 5   # entries in a row of that legend
+# The figures' sizes and places (PLOT_WIDTH, DATA_HEIGHT, the margins, the histogram strips, the colour bars, the
+# legend rows) are the website's settings: hypatia/configs/website_settings.py, the section "the figures". The API
+# serves them and models/summary.py reads them into the names used below; this file keeps no copy of them.
 
 
 def figure_geometry(show_hist: bool, bottom_extra: int = 0, right_extra: int = 0) -> dict:
@@ -192,9 +173,6 @@ def axis_style(label: str | None, do_gridlines: bool, **kwargs) -> dict:
 # "Share chart..." button: it uploads the figure to Plotly's web service, which is not this site's business
 PLOT_CONFIG = dict(locale='en-hypatia', locales={'en-hypatia': {'dictionary': {'Zoom': 'Box Zoom'}}},
                    modeBarButtonsToRemove=['sendChartToCloud'], showSendToCloud=False)
-
-
-HISTOGRAM_OPACITY = 0.5   # the targets' histograms, one per list, drawn over each other
 
 
 def plotly_bins(bins: dict | None, axis_type: str) -> dict | None:
@@ -458,12 +436,6 @@ def create_plotly_hist(series: list[dict], edges: list[float], x_range: list[flo
     fig.update_yaxes(range=[0, max_hist_all * 1.20], **axis_style(labels['yaxis'], do_gridlines))
     fig.update_layout(barmode='overlay', bargap=0, annotations=[citation()])
     return figure_html(fig, div_id='hist-plot')
-
-
-# the density map's bottom margin beyond the other plots': the colour bar, its title and, on a line of its own,
-# the "Hypatia Catalog <date>" note; the bar's top sits COLORBAR_GAP px under the data area
-DENSITY_BOTTOM = 94
-COLORBAR_GAP = 56.55
 
 
 def create_plotly_density(xaxis: list[float], yaxis: list[float],

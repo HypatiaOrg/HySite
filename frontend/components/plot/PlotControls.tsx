@@ -10,7 +10,6 @@ import type {Settings, SettingsSchema} from "@/lib/settings";
 import {isOn} from "@/lib/settings";
 import type {AxesBins} from "@/lib/plotTypes";
 import type {AxisTypes} from "@/components/plot/figures";
-import {PLOT_MARGIN_LEFT} from "@/components/plot/figures";
 import {TextField} from "@/components/settings/Controls";
 import type {PlotKind} from "@/components/plot/PlotPage";
 
@@ -77,7 +76,7 @@ export default function PlotControls({kind, schema, settings, bins, axisTypes, o
             // positioned box paints over a plain one whatever their order; positioned too, the form comes
             // out on top, and the checkbox is not clipped (2026-12-06)
             className="plot-controls relative text-sm max-w-full max-sm:!ml-0"
-            style={{marginLeft: PLOT_MARGIN_LEFT, marginTop: -5, marginBottom: 20}}
+            style={{marginLeft: schema.figure.plot_margin_left, marginTop: -5, marginBottom: 20}}
             onSubmit={(event) => event.preventDefault()}
         >
             {(toggle || kind === "density") && (

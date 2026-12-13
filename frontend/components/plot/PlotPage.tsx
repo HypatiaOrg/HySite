@@ -26,11 +26,9 @@ import {
     histFigure,
     densityFigure,
     type Figure,
-    PLOT_WIDTH,
-    PLOT_HEIGHT,
     PLOT_CONFIG,
     figureGeometry,
-    COLORBAR_SIDE,
+    setFigureSettings,
     hasColorAxis,
 } from "@/components/plot/figures";
 import PlotlyFigure from "@/components/plot/PlotlyFigure";
@@ -105,6 +103,9 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
         if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
     }, [schema, settings]);
 
+    // the figures' sizes and places: the website's settings as the API serves them, handed to figures.ts, which
+    // keeps no copy of them
+    setFigureSettings(schema.figure);
     const gridlines = isOn(settings, "gridlines");
     // the histograms along the axes of the scatter and targets plots, and the site's purple, from the settings
     const showHist = isOn(settings, kind === "scatter" ? "show_scatter_hist" : "show_targets_hist");
@@ -114,8 +115,11 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
     // width it is measured against is the one of its own geometry (figures.ts)
     const [plotBox, plotBoxWidth] = useElementWidth<HTMLDivElement>();
     const figureWidthFor = (showHist: boolean) =>
-        figureGeometry(showHist, 0, kind === "scatter" && data && hasColorAxis(data as ScatterData) ? COLORBAR_SIDE : 0)
-            .width;
+        figureGeometry(
+            showHist,
+            0,
+            kind === "scatter" && data && hasColorAxis(data as ScatterData) ? schema.figure.colorbar_side : 0,
+        ).width;
     const scale = plotBoxWidth
         ? Math.min(1, plotBoxWidth / figureWidthFor(kind === "density" ? isOn(settings, "show_xyhist") : showHist))
         : 1;
@@ -153,8 +157,8 @@ export default function PlotPage({kind, schema, summary, initialSettings}: Props
     // the figure at its own size where the screen allows (750 by 625 plain; wider and taller with the histograms
     // along the axes, the colour bar or the legend around the one data area: figures.ts figureGeometry), scaled
     // down to the screen's width otherwise
-    const figureWidth = figure?.layout.width ?? PLOT_WIDTH,
-        figureHeight = figure?.layout.height ?? PLOT_HEIGHT;
+    const figureWidth = figure?.layout.width ?? schema.figure.plot_width,
+        figureHeight = figure?.layout.height ?? schema.figure.plot_height;
     const plotWidth = Math.round(figureWidth * scale),
         plotHeight = Math.round(figureHeight * scale);
     // no mode bar on a small figure: it would sit on the title, and its tools are for a mouse

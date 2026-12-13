@@ -515,6 +515,39 @@ def documentation_checks(frontend: str, base_url: str) -> list[tuple]:
     ]
 
 
+def figure_settings_checks(frontend: str, base_url: str) -> list[tuple]:
+    """The sizes and places of the figures are the website's settings (hypatia/configs/website_settings.py, the
+    section "the figures", since the review of 2026-12-13): the settings endpoint serves a number under every
+    name, and the web2py Scatter plot's figure is drawn with them, not with a copy the frontend keeps (the Next.js
+    figures are drawn in the browser: scripts/plot_check.js reads their sizes there)."""
+    names = ['plot_width', 'plot_height', 'plot_margin_left', 'axis_font_size', 'data_height', 'margin_top',
+             'margin_right', 'margin_bottom', 'histogram_strip', 'histogram_gap', 'histogram_opacity',
+             'colorbar_side', 'colorbar_side_gap', 'colorbar_thickness', 'legend_row', 'legend_per_row',
+             'density_bottom', 'colorbar_gap']
+
+    def served(body: str) -> str | None:
+        figure = json.loads(body).get('figure') or {}
+        wrong = [name for name in names
+                 if isinstance(figure.get(name), bool) or not isinstance(figure.get(name), (int, float))]
+        extra = sorted(set(figure) - set(names))
+        if wrong or extra:
+            return f'the figure settings without a number: {wrong}; not known to this check: {extra}'
+        return None
+
+    def drawn_with_them(body: str) -> str | None:
+        figure = json.loads(fetch(base_url + '/hypatia/api/frontend/settings/')[1])['figure']
+        _, layout = plotly_figure(body)
+        drawn = dict(plot_margin_left=layout['margin']['l'], margin_top=layout['margin']['t'],
+                     axis_font_size=layout['xaxis']['tickfont']['size'])
+        differ = {name: (value, figure[name]) for name, value in drawn.items() if value != figure[name]}
+        return f'drawn and served values differ: {differ}' if differ else None
+
+    checks = [('/hypatia/api/frontend/settings/', served)]
+    if frontend == 'web2py':
+        checks.append(('/hypatia/default/graph.load', drawn_with_them))
+    return checks
+
+
 def large_request_checks(frontend: str, base_url: str) -> list[tuple]:
     """The largest requests the plot and table pages make: every catalog selected, and a long pasted
     star list. web2py posts them to its own page, which passes them to the API in a URL inside the
@@ -644,7 +677,8 @@ def main() -> None:
         sys.exit(f"The site at {base_url} did not start within {args.wait} seconds")
     failures = 0
     pages = NEXT_CHECKS if args.frontend == "next" else WEB2PY_CHECKS
-    checks = pages + API_CHECKS + documentation_checks(args.frontend, base_url) + large_request_checks(args.frontend, base_url)
+    checks = (pages + API_CHECKS + documentation_checks(args.frontend, base_url)
+              + figure_settings_checks(args.frontend, base_url) + large_request_checks(args.frontend, base_url))
     for path, expect, *data in checks:
         if path == NEW_SESSION:
             new_session()

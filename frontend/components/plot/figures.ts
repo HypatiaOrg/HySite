@@ -1,38 +1,27 @@
 // The figures, as Plotly data and layout, from what the API returns. The API decided the data, the
 // target layers, the histogram series and the axes with their ranges; this only draws, as models/plot_plotly.py.
 import type {Config, Data, Layout, Shape} from "plotly.js";
+import type {FigureSettings} from "@/lib/settings";
 import type {ScatterData, TargetsData, HistData, DensityData, AxesBins, Bins, AxisInfo} from "@/lib/plotTypes";
 
 // the site's purple (the API's settings carry it too: colors.hypatia_purple)
 export const HYPATIA_PURPLE = "#4e11b7";
-export const PLOT_WIDTH = 750;
-export const PLOT_HEIGHT = 625;
-export const PLOT_MARGIN_LEFT = 70; // the y axis line is here; the controls under the plot start at the same edge
-const AXIS_FONT_SIZE = 16; // pixels: the 12pt of the Bokeh plots
-// The data area of the Scatter, Target Lists and Density Map plots: one size and one place in the figure for
-// all three, whatever is drawn around it (the histograms along the axes, the colour bar, the legend), so the
-// three plots show the same view of the data and can be laid over each other (the owner's choice, 2026-12-06,
-// answering question 1 of the issue #56 reply; the API decides the axis ranges by one rule for the same reason).
-// The area is what the Scatter plot had in its 750 by 625 figure: 650 by 509 px, the y axis line at x = 70 and
-// the top of the area 50 px down. The figure grows around it: a histogram strip of HISTOGRAM_STRIP px above and
-// beside it, HISTOGRAM_GAP px off, and below it a colour bar or legend rows in the bottom margin. The same
-// numbers as the web2py figures' (models/plot_plotly.py), so the two sites draw alike
-export const DATA_WIDTH = PLOT_WIDTH - PLOT_MARGIN_LEFT - 30;
-export const DATA_HEIGHT = 509;
-const MARGIN_TOP = 50,
-    MARGIN_RIGHT = 30,
-    MARGIN_BOTTOM = 66; // the bottom one holds the tick labels and the axis title
-const HISTOGRAM_STRIP = 130,
-    HISTOGRAM_GAP = 13;
-// the Scatter plot's colour bar (a z axis): room beside the plot in the right margin for the bar, COLORBAR_SIDE_GAP
-// px off the plot, its tick labels and its title; the bar is as tall as the data area. Until 2026-12-06 the bar
-// lay 0.4 of the plot tall at the plot's edge, and once the margins stopped growing for it (the one view of the
-// data) its labels and title were cut off at the figure's edge
-export const COLORBAR_SIDE = 105;
-const COLORBAR_SIDE_GAP = 15,
-    COLORBAR_THICKNESS = 20;
-const LEGEND_ROW = 22; // px: one row of the Target Lists legend under the plot
-const LEGEND_PER_ROW = 5; // entries in a row of that legend
+// The figures' sizes and places (the figure and data area sizes, the margins, the histogram strips, the colour
+// bars, the legend rows) are the website's settings: hypatia/configs/website_settings.py, the section "the
+// figures", where each is explained. The API serves them with its settings ("figure") and the plot page hands
+// them over with setFigureSettings before it draws; this file keeps no copy of the numbers (the review of
+// 2026-12-13). They are the web2py figures' numbers too (models/summary.py reads the same entry), so the two
+// sites draw alike
+let figureSettings: FigureSettings | undefined;
+export function setFigureSettings(settings: FigureSettings) {
+    figureSettings = settings;
+}
+function fig(): FigureSettings {
+    if (!figureSettings) throw new Error("the figure settings were not set: call setFigureSettings first");
+    return figureSettings;
+}
+// the data area's width: the plain figure's, less its left and right margins
+const dataWidth = () => fig().plot_width - fig().plot_margin_left - fig().margin_right;
 // the toolbar: Plotly's "Zoom" is the drag-a-rectangle zoom, which the Bokeh toolbar called "Box Zoom", and visitors
 // looked for that name (issue #35); no "Share chart" button, which uploads the figure to Plotly's web service
 export const PLOT_CONFIG: Partial<Config> = {
@@ -41,7 +30,6 @@ export const PLOT_CONFIG: Partial<Config> = {
     modeBarButtonsToRemove: ["sendDataToCloud"],
     showSendToCloud: false,
 };
-const HISTOGRAM_OPACITY = 0.5; // the targets' histograms, one per list, drawn over each other
 export type AxisType = "linear" | "log";
 export type AxisTypes = {xaxis: AxisType; yaxis: AxisType};
 // the Bokeh marker names of the catalog summary's target metadata, as Plotly symbols
@@ -90,19 +78,24 @@ export type Geometry = {
     histY: [number, number];
 };
 export function figureGeometry(showHist: boolean, bottomExtra = 0, rightExtra = 0): Geometry {
-    const grow = showHist ? HISTOGRAM_GAP + HISTOGRAM_STRIP : 0;
-    const extentW = DATA_WIDTH + grow,
-        extentH = DATA_HEIGHT + grow;
-    const margin = {l: PLOT_MARGIN_LEFT, r: MARGIN_RIGHT + rightExtra, t: MARGIN_TOP, b: MARGIN_BOTTOM + bottomExtra};
+    const grow = showHist ? fig().histogram_gap + fig().histogram_strip : 0;
+    const extentW = dataWidth() + grow,
+        extentH = fig().data_height + grow;
+    const margin = {
+        l: fig().plot_margin_left,
+        r: fig().margin_right + rightExtra,
+        t: fig().margin_top,
+        b: fig().margin_bottom + bottomExtra,
+    };
     return {
-        width: PLOT_MARGIN_LEFT + extentW + margin.r,
-        height: MARGIN_TOP + extentH + margin.b,
+        width: fig().plot_margin_left + extentW + margin.r,
+        height: fig().margin_top + extentH + margin.b,
         margin,
         extent: [extentW, extentH],
-        pointsX: [0, DATA_WIDTH / extentW],
-        pointsY: [0, DATA_HEIGHT / extentH],
-        histX: [(DATA_WIDTH + HISTOGRAM_GAP) / extentW, 1],
-        histY: [(DATA_HEIGHT + HISTOGRAM_GAP) / extentH, 1],
+        pointsX: [0, dataWidth() / extentW],
+        pointsY: [0, fig().data_height / extentH],
+        histX: [(dataWidth() + fig().histogram_gap) / extentW, 1],
+        histY: [(fig().data_height + fig().histogram_gap) / extentH, 1],
     };
 }
 
@@ -133,11 +126,11 @@ export function axisStyle(label: string | null, gridlines: boolean) {
     return {
         title: {
             text: label ? label.replace(/_/g, " ") : undefined,
-            font: {size: AXIS_FONT_SIZE},
+            font: {size: fig().axis_font_size},
             standoff: 15,
         },
         automargin: false,
-        tickfont: {size: AXIS_FONT_SIZE},
+        tickfont: {size: fig().axis_font_size},
         showgrid: gridlines,
         gridcolor: "#e5e5e5",
         zeroline: false,
@@ -220,21 +213,21 @@ function addMarginalHistograms(
 // rows take in the bottom margin. Until 2026-12-06 the legend lay inside the data area, over an extra margin of
 // the y range; the three plots now share one range, so the legend left the area
 export function legendUnderPlot(count: number, geometry: Geometry): {legend: Record<string, unknown>; room: number} {
-    const rows = Math.ceil(count / LEGEND_PER_ROW);
+    const rows = Math.ceil(count / fig().legend_per_row);
     const [extentW, extentH] = geometry.extent;
     const legend = {
         orientation: "h",
         x: 0,
         xanchor: "left",
-        y: -(MARGIN_BOTTOM + 4) / extentH,
+        y: -(fig().margin_bottom + 4) / extentH,
         yanchor: "top",
-        entrywidth: extentW / LEGEND_PER_ROW - 4,
+        entrywidth: extentW / fig().legend_per_row - 4,
         entrywidthmode: "pixels",
         font: {size: 12},
         itemclick: "toggle",
         itemdoubleclick: "toggleothers",
     };
-    return {legend, room: rows * LEGEND_ROW + 6};
+    return {legend, room: rows * fig().legend_row + 6};
 }
 
 // the plot's title, "N stars selected" (or planets from stars); it is also the file name Plotly gives the saved
@@ -299,7 +292,7 @@ export function scatterFigure(data: ScatterData, gridlines: boolean, options: Fi
     const z = data.outputs.zaxis ?? [];
     const hasZ = hasColorAxis(data);
     const showHist = Boolean(options.showHist);
-    const geometry = figureGeometry(showHist, 0, hasZ ? COLORBAR_SIDE : 0);
+    const geometry = figureGeometry(showHist, 0, hasZ ? fig().colorbar_side : 0);
     const marker: Record<string, unknown> = {
         size: 8,
         color: purple,
@@ -314,12 +307,12 @@ export function scatterFigure(data: ScatterData, gridlines: boolean, options: Fi
         // exactly: Plotly pads the bar's colours 10 px inside its length and offset unless told not to
         const colorbar: Record<string, unknown> = {
             title: {text: labels.z.replace(/_/g, " "), side: "right"},
-            x: 1 + COLORBAR_SIDE_GAP / geometry.extent[0],
+            x: 1 + fig().colorbar_side_gap / geometry.extent[0],
             xanchor: "left",
             y: 0,
             yanchor: "bottom",
             len: geometry.pointsY[1],
-            thickness: COLORBAR_THICKNESS,
+            thickness: fig().colorbar_thickness,
             xpad: 0,
             ypad: 0,
             outlinecolor: "#cccccc",
@@ -435,7 +428,7 @@ export function targetsFigure(data: TargetsData, gridlines: boolean, options: Fi
             axisTypes,
             gridlines,
             geometry,
-            HISTOGRAM_OPACITY,
+            fig().histogram_opacity,
         );
     return {data: traces, layout, hoverLabels: labels, axisTypes};
 }
@@ -475,11 +468,6 @@ export function histFigure(data: HistData, normalize: boolean, inverse: boolean,
     return {data: traces, layout};
 }
 
-// the density map's bottom margin beyond the other plots': the colour bar, its title and, on a line of its own,
-// the "Hypatia Catalog <date>" note; the bar's top sits COLORBAR_GAP px under the data area
-const DENSITY_BOTTOM = 94;
-const COLORBAR_GAP = 56.55;
-
 // the density map: a heat map of the points, with histograms along the axes when wanted. The API decided the
 // points, the bins (start, end and size of each axis), the colours and the axes with their ranges
 // (api.web2py.density, api.web2py.plots): the map takes the scatter plot's data area and ranges, so the two lay
@@ -497,7 +485,7 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
     const histogramMarker = {color: data.histogram_color, line: {color: "black", width: 1}};
     const xr = plottedAxis(axes.xaxis, x),
         yr = plottedAxis(axes.yaxis, y);
-    const geometry = figureGeometry(data.show_xyhist, DENSITY_BOTTOM);
+    const geometry = figureGeometry(data.show_xyhist, fig().density_bottom);
     const extentH = Math.round(geometry.height * scale) - geometry.margin.t - geometry.margin.b;
     // the colour bar lies under the data area, as wide as it and centred under it; its position is a fraction of
     // the plot's extent, which the histogram strips widen, so it is worked out from the pixels
@@ -516,7 +504,7 @@ export function densityFigure(data: DensityData, gridlines: boolean, scale = 1):
             x: dataFraction / 2,
             xanchor: "center",
             len: dataFraction,
-            y: -COLORBAR_GAP / extentH,
+            y: -fig().colorbar_gap / extentH,
             yanchor: "top",
             thickness: 15,
             outlinecolor: "#cccccc",
