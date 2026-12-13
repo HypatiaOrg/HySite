@@ -30,8 +30,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY",  'django-insecure-cd&fl(0@&4*%#ax_y$rvt)2z2qz@!hwh$3e17m1%u$#luzls-%')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = str_is_true(os.environ.get("DEBUG", "true"))
+# DEBUG is off unless the environment switches it on (DEBUG=true in .env, for development): the owner's
+# decision, 2026-12-13. The server has always run with it off, and a default of true kept sending reviewers
+# after a risk that was not there
+DEBUG = str_is_true(os.environ.get("DEBUG", "false"))
 if DEBUG:
     warn("DEBUG is set to True. Do not run with DEBUG=True in production.")
 
@@ -41,10 +43,12 @@ ALLOWED_HOSTS = [
     'www.hypatiacatalog.com',
     'new.hypatiacatalog.com',
     'django-api',
+    # a copy of the site on one's own machine, the test stack, and a check on the server itself: accepted with
+    # DEBUG off too, so that a plain "docker compose up" works without settings (the owner's choice, 2026-12-13).
+    # A visitor's request always carries one of the site's names above
+    'localhost',
+    '127.0.0.1',
 ]
-if DEBUG:
-    ALLOWED_HOSTS.append("localhost")
-    ALLOWED_HOSTS.append("127.0.0.1")
 
 
 # Application definition
