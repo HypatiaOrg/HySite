@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Capture every page and API response of a running HySite, and compare two captures.
 
-    python3 scripts/compare_pages.py capture http://localhost:8081 before.json
+    python3 scripts/compare_pages.py capture next http://localhost:8081 before.json
     ...change something, or deploy...
-    python3 scripts/compare_pages.py capture http://localhost:8081 after.json
+    python3 scripts/compare_pages.py capture next http://localhost:8081 after.json
+    (web2py in place of next for the web2py frontend, on its own port or host)
     python3 scripts/compare_pages.py compare before.json after.json
 
 Evidence that a change (an upgrade, a refactor, a deploy) changed nothing it should not have: every
@@ -33,13 +34,33 @@ CHECKBOXES = {"show_all": "on", "show_thin_disk": "on", "show_thick_disk": "on"}
 # the density page's own settings: a keyword and a number as bin sizes, another colour scale, and the
 # marginal histograms switched off (a toggle listed in toggle_vars but not sent). Nothing the other pages share.
 DENSITY_SETTINGS = {"xhist_bin_size": "error", "yhist_bin_size": "0.05", "color_palette": "Viridis",
-                    "toggle_vars": "show_xyhist,gridlines"}
+                    "show_xyhist": "false", "gridlines": "true"}
 STAR_LIST = "; ".join([TEST_STAR] + [f"HIP {number}" for number in range(1, 1000)])
 
 # a path, or (path, form data to POST); "catalogs": None is replaced by every catalog id
-REQUESTS = [
-    # frontend pages
-    "/", "/hypatia/default/help", "/hypatia/default/about", "/hypatia/default/nea", "/hypatia/default/credits",
+# the Next.js frontend's pages and the data they fetch through their route handler (a JSON POST)
+NEXT_REQUESTS = [
+    "/", "/help", "/about", "/nea", "/acknowledgements", "/api",
+    "/scatter", "/targets", "/hist", "/launch?mode=hist", "/hypatia/default/launch",
+    ("/data/scatter", {}), ("/data/scatter", PLOT_SETTINGS), ("/data/targets", CHECKBOXES), ("/data/hist", {}),
+    # four filters (three fixed rows until October 2026)
+    ("/data/scatter", {"filter1_1": "teff", "filter1_3": "5000", "filter1_4": "6000", "filter2_1": "dist", "filter2_4": "100",
+                       "filter3_1": "Fe", "filter3_3": "-1", "filter4_1": "logg", "filter4_3": "4"}),
+    ("/data/table", {"tablecols": "Fe,C,O,Mg,Si,S,Ca,Ti"}), ("/data/table", {"tablecols": "names,Fe", "format": "csv", "download": "true"}),
+    # the density page: the default data, then its own settings changed
+    "/density", ("/data/density", {"show_xyhist": "true"}), ("/data/density", DENSITY_SETTINGS),
+    "/hypatia/default/not_a_page",
+    # the largest requests: every catalog, a long star list, then the table of those stars (lost in the
+    # two-frontend rewrite of this list, back 2026-12-07)
+    ("/data/scatter", {"cat_action": "only", "catalogs": None}),
+    ("/data/scatter", {"star_list": STAR_LIST, "star_action": "only"}),
+    ("/data/table", {"star_list": STAR_LIST, "star_action": "only", "tablecols": "names,Fe"}),
+]
+# the web2py frontend's pages and fragments, in one browser-like session
+WEB2PY_DENSITY_SETTINGS = {"xhist_bin_size": "error", "yhist_bin_size": "0.05", "color_palette": "Viridis",
+                           "toggle_vars": "show_xyhist,gridlines"}
+WEB2PY_REQUESTS = [
+    "/", "/hypatia/default/help", "/hypatia/default/about", "/hypatia/default/nea", "/hypatia/default/credits", "/api",
     "/hypatia/default/launch", "/hypatia/default/graph.load",
     "/hypatia/default/dropdown.load?id=xaxis&value1=Fe&value2=H&log=True",
     "/hypatia/default/hist", "/hypatia/default/graph_hist.load",
@@ -47,7 +68,7 @@ REQUESTS = [
     ("/hypatia/default/graph_hist.load", {"hist_bin_size": "0.5"}), ("/hypatia/default/graph_hist.load", {"hist_bin_size": ""}),
     # the density page (the plotly branch): the default plot, then its own settings changed
     "/hypatia/default/density", "/hypatia/default/graph_density.load",
-    ("/hypatia/default/graph_density.load", DENSITY_SETTINGS),
+    ("/hypatia/default/graph_density.load", WEB2PY_DENSITY_SETTINGS),
     "/hypatia/default/targets", "/hypatia/default/graph_targets.load",
     # the scatter and targets plots with their histograms along the axes, then off again
     ("/hypatia/default/graph.load", {"show_scatter_hist": "on", "xhist_bin_size": "0.1", "toggle_vars": "show_scatter_hist"}),
@@ -60,7 +81,15 @@ REQUESTS = [
     # after a scatter change, the targets plot must still have data (issue #40)
     "/hypatia/default/targets", "/hypatia/default/graph_targets.load",
     "/hypatia/default/not_a_page",
-    # API
+    # the largest requests the pages make, as a new visitor so the settings above do not change them: every
+    # catalog, a long star list, then the table of those stars (lost in the two-frontend rewrite, back 2026-12-07)
+    NEW_SESSION, "/hypatia/default/launch",
+    ("/hypatia/default/graph.load", {"cat_action": "only", **CHECKBOXES, "catalogs": None}),
+    ("/hypatia/default/graph.load", {"star_list": STAR_LIST, "star_action": "only", **CHECKBOXES}),
+    "/hypatia/default/table.load",
+]
+# the API, the same on both hosts
+API_REQUESTS = [
     "/hypatia/api/", "/hypatia/api/v2/solarnorm/", "/hypatia/api/v2/element/", "/hypatia/api/v2/catalog/",
     "/hypatia/api/v2/nea/", f"/hypatia/api/v2/star/?name={urllib.parse.quote(TEST_STAR)}",
     f"/hypatia/api/v2/composition/?name={urllib.parse.quote(TEST_STAR)}&element=Fe&element=C",
@@ -68,11 +97,6 @@ REQUESTS = [
     "/hypatia/api/stats/histogram/", "/hypatia/api/planets/", "/hypatia/api/metadata/solarnorms/",
     "/hypatia/api/db/summary/", "/hypatia/api/web2py/table/?elements=Fe&elements=C",
     "/hypatia/api/web2py/table/?elements=Fe&elements=C&elements=O&elements=Mg&elements=Si&elements=Ti&elements=Ni",
-    # the largest requests the pages make: every catalog, a long star list, then the table of those stars
-    NEW_SESSION, "/hypatia/default/launch",
-    ("/hypatia/default/graph.load", {"cat_action": "only", **CHECKBOXES, "catalogs": None}),
-    ("/hypatia/default/graph.load", {"star_list": STAR_LIST, "star_action": "only", **CHECKBOXES}),
-    "/hypatia/default/table.load",
     # the table built by the API (api.web2py.table): every column kind, a targets table, a sort, a download
     "/hypatia/api/web2py/table/?tablecols=names,names_all,planet,stellar,spread,ref,Fe,Fe_II,C,Li"
     "&show_targets=true&show_hwo_tier1=true&sort=Fe&reverse=true&statistic=median&solarnorm=lodders09",
@@ -86,8 +110,6 @@ REQUESTS = [
     # the settings model (api.web2py.settings), under the frontend API's name and its old one
     "/hypatia/api/web2py/settings/",
     "/hypatia/api/frontend/settings/",
-    # the API explanation page (web2py's api controller; routes.py maps /api to it)
-    "/api",
 ]
 DROPPED_HEADERS = {"date", "set-cookie", "content-length", "expires", "last-modified", "etag", "server",
                    "connection", "keep-alive", "transfer-encoding"}
@@ -104,11 +126,12 @@ def normalise(text: str) -> str:
     return text
 
 
-def capture(base_url: str, out_path: str) -> None:
+def capture(frontend: str, base_url: str, out_path: str) -> None:
     opener = new_session()
     catalog_ids = None
     result = {}
-    for index, item in enumerate(REQUESTS):
+    requests = (NEXT_REQUESTS if frontend == "next" else WEB2PY_REQUESTS) + API_REQUESTS
+    for index, item in enumerate(requests):
         if item == NEW_SESSION:
             opener = new_session()
             continue
@@ -119,10 +142,15 @@ def capture(base_url: str, out_path: str) -> None:
             if "catalogs" in form:
                 if catalog_ids is None:
                     catalog_ids = [c["id"] for c in json.loads(opener.open(base_url + "/hypatia/api/v2/catalog/").read())]
-                form["catalogs"] = catalog_ids
-            data = urllib.parse.urlencode(form, doseq=True).encode()
-        headers = {"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-                   "X-Requested-With": "XMLHttpRequest"} if data else {}
+                form["catalogs"] = ";".join(catalog_ids)
+            if path.startswith("/data/"):
+                # the Next.js pages post their settings as JSON to their route handler
+                data = json.dumps(form).encode()
+            else:
+                data = urllib.parse.urlencode(form, doseq=True).encode()
+        headers = ({"Content-Type": "application/json"} if path.startswith("/data/") else
+                   {"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                    "X-Requested-With": "XMLHttpRequest"}) if data else {}
         request = urllib.request.Request(base_url + path, data=data, headers=headers)
         try:
             with opener.open(request, timeout=600) as response:
@@ -186,6 +214,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     cap = commands.add_parser("capture", help="fetch every page and save the normalised responses")
+    cap.add_argument("frontend", choices=["next", "web2py"], help="which frontend the URL serves")
     cap.add_argument("base_url", help="for example http://localhost:8081 or https://hypatiacatalog.com")
     cap.add_argument("out_path", help="JSON file to write")
     cmp_ = commands.add_parser("compare", help="compare two captures; exits 1 if they differ")
@@ -194,7 +223,7 @@ def main() -> None:
     cmp_.add_argument("--lines", type=int, default=12, help="diff lines to show per differing response")
     args = parser.parse_args()
     if args.command == "capture":
-        capture(args.base_url.rstrip("/"), args.out_path)
+        capture(args.frontend, args.base_url.rstrip("/"), args.out_path)
     else:
         sys.exit(compare(args.path_a, args.path_b, args.lines))
 

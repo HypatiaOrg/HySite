@@ -7,7 +7,7 @@ Until October 2026 the defaults and the toggle list lived in the web2py models (
 API parsed the same names in graph_settings_from_request(); this module is the single place for both.
 """
 from api.web2py.data_process import (stellar_param_types_v2, planet_param_types_v2, axis_planet_param_types_v2,
-                                     plot_norms, available_elements_v2)
+                                     plot_norms, available_elements_v2, MAX_FILTERS)
 from hypatia.configs import website_settings
 from hypatia.configs.website_settings import (COLOR_PALETTES, DEFAULT_COLOR_PALETTE, BIN_TAGS, BIN_WARNINGS,
                                               LOG_BINS_WARNING, HYPATIA_PURPLE, DEFAULT_X_AXIS, DEFAULT_Y_AXIS,
@@ -21,20 +21,17 @@ FIGURE_SETTINGS = ['PLOT_WIDTH', 'PLOT_HEIGHT', 'PLOT_MARGIN_LEFT', 'AXIS_FONT_S
 
 # checkboxes: a page sends a toggle only when it is on, and lists its own toggles in "toggle_vars" so
 # the server knows which missing ones mean "off" (issue #40)
+FILTER_PREFIXES = [f'filter{index}' for index in range(1, MAX_FILTERS + 1)]
 TOGGLES = ['normalize', 'gridlines', 'xaxislog', 'yaxislog', 'zaxislog',
-           'xaxisinv', 'yaxisinv', 'zaxisinv', 'filter1_inv', 'filter2_inv', 'filter3_inv',
+           'xaxisinv', 'yaxisinv', 'zaxisinv', *(f'{prefix}_inv' for prefix in FILTER_PREFIXES),
            'show_all', 'or_logic', 'show_hwo_tier1', 'show_hwo_tier2',
            'show_thick_disk', 'show_thin_disk', 'show_has_exo', 'show_xyhist',
            'show_scatter_hist', 'show_targets_hist']
 
 # the state a new session starts with (the keys the pages' forms send, with their first values)
 DEFAULTS = {
-    'filter1_1': 'none',
-    'filter1_2': 'H',
-    'filter2_1': 'none',
-    'filter2_2': 'H',
-    'filter3_1': 'none',
-    'filter3_2': 'H',
+    # the filters: no parameter, H as the denominator, an open range
+    **{f'{prefix}_{part}': value for prefix in FILTER_PREFIXES for part, value in (('1', 'none'), ('2', 'H'), ('3', ''), ('4', ''))},
     'xaxis1': DEFAULT_X_AXIS[0],
     'xaxis2': DEFAULT_X_AXIS[1],
     'yaxis1': DEFAULT_Y_AXIS[0],
@@ -43,12 +40,6 @@ DEFAULTS = {
     'zaxis2': 'H',
     # the columns the table shows at first (hypatia.configs.website_settings); the table orders them by element
     'tablecols': ','.join(DEFAULT_TABLE_COLUMNS),
-    'filter1_3': '',
-    'filter1_4': '',
-    'filter2_3': '',
-    'filter2_4': '',
-    'filter3_3': '',
-    'filter3_4': '',
     'cat_action': 'exclude',
     'statistic': DEFAULT_STATISTIC,
     'solarnorm': DEFAULT_SOLARNORM,
@@ -82,7 +73,7 @@ def settings_schema() -> dict:
     axis_parameters = ['none'] + list(available_elements_v2) + stellar_param_types_v2 + axis_planet_param_types_v2
     denominators = ['H'] + list(available_elements_v2)
     fields = {}
-    for prefix in ('filter1', 'filter2', 'filter3'):
+    for prefix in FILTER_PREFIXES:
         fields[f'{prefix}_1'] = {'kind': 'choice', 'choices': parameters, 'about': 'the parameter to filter on, or none'}
         fields[f'{prefix}_2'] = {'kind': 'choice', 'choices': denominators, 'about': 'the denominator of an element ratio'}
         fields[f'{prefix}_3'] = {'kind': 'number', 'about': 'the filter minimum, or empty'}
@@ -126,7 +117,7 @@ def settings_schema() -> dict:
             field['default'] = DEFAULTS[name]
         elif field['kind'] == 'toggle':
             field['default'] = False
-    return dict(defaults=DEFAULTS, toggles=TOGGLES,
+    return dict(defaults=DEFAULTS, toggles=TOGGLES, max_filters=MAX_FILTERS,
                 session_keys=sorted(set(DEFAULTS) | set(TOGGLES) | set(EXTRA_SESSION_KEYS)),
                 fields=fields,
                 # the words and colours the frontend's own drawing needs (hypatia.configs.website_settings)

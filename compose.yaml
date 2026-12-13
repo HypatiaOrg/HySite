@@ -19,9 +19,14 @@ services:
             retries: 5
             start_period: 40s
         environment:
-            # These *INITDB* variables only used when the database is first initialized
-            MONGO_INITDB_ROOT_USERNAME: "${MONGO_USERNAME:-admin}"
-            MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:-super-not-secure}"
+            # The database's root user. MongoDB itself reads these *INITDB* variables only when the
+            # database is first initialized; after that they are how a script inside this container logs
+            # in as root (the certificate reload in HyRoute's bash/restart.sh does).
+            # MONGO_ROOT_USERNAME and MONGO_ROOT_PASSWORD, when .env sets them, keep the root user here
+            # while MONGO_USERNAME and MONGO_PASSWORD give the API a user that can only read
+            # (backend/db_admin.py makes one). Without them the root user is MONGO_USERNAME, as before.
+            MONGO_INITDB_ROOT_USERNAME: "${MONGO_ROOT_USERNAME:-${MONGO_USERNAME:-admin}}"
+            MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:-${MONGO_PASSWORD:-super-not-secure}}"
             # MongoDB 8.0.30+, 8.3 and 9.0 refuse to start on Linux kernels 6.19 to 7.0.13 (SERVER-121912):
             # their memory allocator's per-CPU caches use the kernel's rseq interface, which changed in 6.19.
             # The image's default (rseq=0) hands rseq to the allocator. rseq=1 keeps it in glibc, so the
@@ -80,6 +85,26 @@ services:
         networks:
             - hynet
 
+    next-frontend:
+        container_name: next-frontend
+        build:
+            context: ./frontend
+            args:
+                # The Node release line to follow (versions.env on the server pins the exact tested image).
+                # Moving to a new line is a manual decision, as for the Python images.
+                BASE_IMAGE: ${NEXT_BASE_IMAGE:-node:24-alpine}
+        restart: "${RESTART_POLICY:-no}"
+        environment:
+            # where the pages fetch their data when rendering on the server
+            API_BASE_SERVER: "http://django-api:8111/"
+            DEBUG: "${DEBUG:-false}"
+        read_only: "${READ_ONLY:-false}"
+        volumes:
+            # the fetch and image caches Next.js writes while it runs
+            - "next_cache:/app/.next/cache:rw"
+        networks:
+            - hynet
+
     django-api:
         container_name: backend
         build:
@@ -105,7 +130,7 @@ services:
             CLIENT_TLS: "${CLIENT_TLS:-true}"
             CONNECTION_STRING: ${CONNECTION_STRING:-none}
             INTERACTIVE_STARNAMES: "${INTERACTIVE_STARNAMES:-true}"
-            DEBUG: "${DEBUG:-true}"
+            DEBUG: "${DEBUG:-false}"
             # gunicorn 25.1+ puts its control socket here; $HOME is not writable with READ_ONLY=true
             XDG_RUNTIME_DIR: /var/tmp
             # as for the frontend: more than one worker, so one big API request does not block the
@@ -159,15 +184,21 @@ services:
         image: ${NGINX_IMAGE:-nginx:alpine}
         restart: "${RESTART_POLICY:-no}"
         ports:
+            # the Next.js frontend (and, by host name, web2py: nginx/default.conf)
             - "${LOCAL_PORT:-80}:80"
+            # the web2py frontend for testing on any host name
+            - "${WEB2PY_PORT:-8082}:8082"
         volumes:
             - "./nginx/default.conf:/etc/nginx/conf.d/default.conf"
+            # the API locations, included by both frontends' server blocks
+            - "./nginx/api-locations.conf:/etc/nginx/hysite/api-locations.conf:ro"
             - "django_static:/django/static:ro"
         networks:
             - hynet
 
 volumes:
     django_static:
+    next_cache:
     website_plots:
     gunicorn_tmp:
     web_to_py_temp:

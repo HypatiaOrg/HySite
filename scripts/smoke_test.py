@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Check that a running HySite answers its main pages and API endpoints.
 
-    python scripts/smoke_test.py http://localhost:8081
+    python scripts/smoke_test.py next http://localhost:8081      # the Next.js frontend
+    python scripts/smoke_test.py web2py http://localhost:8083    # the web2py frontend
 
-Waits up to --wait seconds for the site to come up, then requests each URL below through nginx
-and checks the status code and the content. Exits with 1 if anything fails. Standard library only.
+Two frontends share the API (nginx/default.conf): hypatiacatalog.com is the web2py frontend and
+new.hypatiacatalog.com the Next.js one; for testing, the Next.js frontend is on nginx's port 80 and
+web2py on its port 8082 (8081 and 8083 in the test stack). The first argument says which frontend's
+pages to check; the API checks are the same for both.
+
+Waits up to --wait seconds for the site to come up, then requests each URL through nginx and checks
+the status code and the content. Exits with 1 if anything fails. Standard library only.
 
 The checks are written for the sample database (mongo/test_data), but all except the
 named-star check also pass against the full database.
@@ -186,10 +192,16 @@ def hist_check(body: str) -> str | None:
     return None
 
 
+def page_text(body: str) -> str:
+    """A page's HTML as text: the entities decoded (so "&amp;" reads "&"), the comments React puts between
+    adjacent pieces of text removed, and the JSON escapes of a Next.js page's data undone."""
+    return html.unescape(re.sub(r"<!--.*?-->", "", body)).replace("\\u0026", "&")
+
+
 def mentions(*words: str):
-    """A check that a page's text says each of the words (the HTML's entities decoded, so "&amp;" reads "&")."""
+    """A check that a page's text says each of the words."""
     def problem(body: str) -> str | None:
-        text = html.unescape(body)
+        text = page_text(body)
         missing = [word for word in words if word not in text]
         return f"the page does not mention {missing}" if missing else None
     return problem
@@ -207,7 +219,71 @@ def self_hosted(body: str) -> str | None:
 # (path, what the response must be[, form data to POST]): "json" parses as non-empty JSON, "found" is
 # JSON for a star the API found, "png" is an image, a function is given the response's text and returns what
 # is wrong or None, any other string must appear in the page
-CHECKS = [
+NEXT_CHECKS = [
+    # the home page, with the counts from the API (the sample database has planet hosts)
+    ("/", "Hypatia Catalog"),
+    ("/", "/_next/static/"),
+    ("/", "planet hosts"),
+    # the text pages, and their web2py addresses, which nginx redirects to them on this host
+    ("/help", "GETTING STARTED"),
+    # the Help page links the two GitHub issue forms (.github/ISSUE_TEMPLATE)
+    ("/help", mentions("issues/new?template=bug_report.yml", "issues/new?template=feature_request.yml")),
+    ("/hypatia/default/help", "/_next/static/"),
+    ("/about", "ABOUT DATA AND HYPATIA"),
+    ("/about", "Henry-Draper catalog name"),
+    ("/hypatia/default/about", "/_next/static/"),
+    ("/acknowledgements", "ACKNOWLEDGMENTS"),
+    ("/hypatia/default/credits", "/_next/static/"),
+    ("/api", "Hypatia Catalog API"),
+    ("/nea", "NASA Exoplanet Archive"),
+    ("/hypatia/default/nea", "/_next/static/"),
+    ("/hypatia/default/table", "planet hosts"),
+    # the plot pages: the page, its old address, and the data the page fetches through its route handler
+    # (frontend/app/data), posted as JSON the way the page does
+    ("/scatter", "/_next/static/"),
+    ("/targets", "/_next/static/"),
+    ("/hist", "/_next/static/"),
+    ("/density", "/_next/static/"),
+    ("/hypatia/default/launch", "/_next/static/"),
+    ("/hypatia/default/targets", "/_next/static/"),
+    ("/hypatia/default/hist", "/_next/static/"),
+    ("/hypatia/default/density", "/_next/static/"),
+    ("/data/scatter", "json", {"xaxis1": "Fe", "yaxis1": "Si"}),
+    # changed settings change the plot: the axis label the API returns
+    ("/data/scatter", "[Ca/H]", {"xaxis1": "Ca", "xaxis2": "H", "yaxis1": "Ti", "yaxis2": "H", "xaxislog": "true"}),
+    # up to ten filters (three fixed rows until October 2026): the settings model lists the tenth, and a request
+    # with four of them is answered
+    ("/hypatia/api/frontend/settings/", "filter10_1"),
+    ("/data/scatter", "json", {"xaxis1": "Fe", "yaxis1": "Si", "filter1_1": "teff", "filter1_3": "5000", "filter1_4": "6000",
+                               "filter2_1": "dist", "filter2_4": "100", "filter3_1": "Fe", "filter3_3": "-1",
+                               "filter4_1": "logg", "filter4_3": "4"}),
+    ("/scatter?filter1_1=teff&filter1_3=5000&filter2_1=dist&filter2_4=100&filter3_1=Fe&filter3_3=-1&filter4_1=logg&filter4_3=4",
+     "/_next/static/"),
+    ("/data/targets", "json", {"xaxis1": "Fe", "yaxis1": "Si", "show_all": "true", "show_thin_disk": "true"}),
+    ("/data/hist", "json", {"xaxis1": "Fe"}),
+    ("/data/table", "star_id", {"tablecols": "names,Fe,C"}),
+    # the route handler refuses a body that is not an object (it answered 500 to null until 2026-12-07)
+    ("/data/scatter", 400, "null"), ("/data/scatter", 400, "[1]"), ("/data/scatter", 400, "not json"),
+    # the API's 400 and its message come through the route handler as plain text (its 5xx answers do not, since
+    # 2026-12-07: route.test.ts stands the API in for that; an API failure cannot be asked for from here)
+    ("/data/scatter", (400, "text/plain"), {"xaxis1": "notaparam"}),
+    ("/data/table", (400, "text/plain"), {"tablecols": "stellar", "sort": "nonexistent"}),
+    # the density data: the defaults, then its own settings changed (bin sizes by keyword and by number,
+    # another colour scale, the marginal histograms off)
+    ("/data/density", "json", {"xaxis1": "Fe", "yaxis1": "Si", "show_xyhist": "true"}),
+    ("/data/density", '"mode": "error"', {"xaxis1": "Fe", "yaxis1": "Si", "xhist_bin_size": "error", "yhist_bin_size": "0.05",
+                                          "color_palette": "Viridis", "show_xyhist": "false"}),
+    # the scatter and targets data carry the bins of the optional histograms along the axes; the "error" rule with a
+    # menu choice that has no error (Spectral Type) carries the API's warning, which the page shows by the bin size box
+    ("/data/scatter", bins_check("xaxis", mode="number", size=0.1), {"xaxis1": "Fe", "yaxis1": "Si", "xhist_bin_size": "0.1"}),
+    ("/data/targets", bins_check("yaxis", mode="std dev"), {"xaxis1": "Fe", "yaxis1": "Si", "show_all": "true"}),
+    ("/data/density", bins_check("xaxis", mode="std dev", warning="Please plot Spectral Type Number"),
+     {"xaxis1": "sptype", "yaxis1": "Si", "xhist_bin_size": "error"}),
+    # a width too narrow for the bin cap: the page puts the width the API used into the box (bins "adjusted")
+    ("/data/hist", bins_check(None, mode="number", adjusted="widened"), {"xaxis1": "Fe", "hist_bin_size": "0.00001"}),
+]
+
+WEB2PY_CHECKS = [
     # web2py frontend pages
     # the table page first, with no session: it answered 500 to a visitor no plot page had set up (found 2026-12-05)
     (NEW_SESSION, None),
@@ -289,6 +365,10 @@ CHECKS = [
     ("/hypatia/default/help", "GETTING STARTED"),
     # the Help page links the two GitHub issue forms (.github/ISSUE_TEMPLATE)
     ("/hypatia/default/help", mentions("issues/new?template=bug_report.yml", "issues/new?template=feature_request.yml")),
+    ("/hypatia/default/about", "ABOUT DATA AND HYPATIA"),
+    ("/hypatia/default/credits", "ACKNOWLEDGMENTS"),
+    ("/hypatia/default/nea", "NASA Exoplanet Archive"),
+    ("/api", "Hypatia Catalog API"),
     # changing the plot settings (last, since the new settings stay in the session) must change the plot. Posted the way the page's jQuery does it, with
     # "; charset=UTF-8" in the content type, which some web2py versions ignored (HySite issue #32)
     # (the axis label "[Ca/H]" as Plotly's HTML writes it, with the slash escaped)
@@ -298,9 +378,12 @@ CHECKS = [
     # with no data the response has no plot
     ("/hypatia/default/targets", "Hypatia Catalog"),
     ("/hypatia/default/graph_targets.load", "plotly-graph-div"),
+]
+
+# the API, the same on both hosts
+API_CHECKS = [
     # homepage plot, drawn from the database when the backend starts
     ("/hypatia/api/static/plots/abundances.png", "png"),
-    # Django API
     ("/hypatia/api/", "Hypatia"),
     ("/hypatia/api/v2/solarnorm/", "json"),
     ("/hypatia/api/v2/element/", "json"),
@@ -373,7 +456,7 @@ CHECKS = [
 ]
 
 
-def documentation_checks(base_url: str) -> list[tuple]:
+def documentation_checks(frontend: str, base_url: str) -> list[tuple]:
     """The site's documentation against the build it describes: the Help page names every bin size keyword
     and solar normalization the API offers (it reads them from the API, so this guards the wording around
     them) and says "multiple catalogs" where it once showed the count (the science team's words, issue #56);
@@ -389,7 +472,7 @@ def documentation_checks(base_url: str) -> list[tuple]:
         """Every example address with a query answers with JSON; a bare endpoint address may also ask for
         parameters. The star example answers for each name it asks about, found or not: the page explains that
         one of its names (HIP 12345) is not in the catalog, and the others are not in the sample database."""
-        addresses = sorted(set(re.findall(r"/hypatia/api/v2/[A-Za-z0-9_/?=&%.-]+", html.unescape(body))))
+        addresses = sorted(set(re.findall(r"/hypatia/api/v2/[A-Za-z0-9_/?=&%.-]+", page_text(body))))
         if not any("?" in address for address in addresses):
             return "no example addresses found on the API page"
         problems = []
@@ -412,7 +495,7 @@ def documentation_checks(base_url: str) -> list[tuple]:
         """Every "'name' should be 'encoded'" sentence encodes the name it names: the composition example once
         said 'HIP 32970' should be 'HIP%2012345' (found by a code review, 2026-12-06). The Python examples'
         name lists are quoted strings, as Python wants them."""
-        text = html.unescape(body)
+        text = page_text(body)
         problems = []
         for name, encoded in re.findall(r"'([^']+)' should be '([^']+)'", text):
             if encoded != urllib.parse.quote(name):
@@ -422,30 +505,36 @@ def documentation_checks(base_url: str) -> list[tuple]:
                 problems.append(f'an unquoted name in "name": [{names}]')
         return "; ".join(problems) if problems else None
 
+    help_page, about_page, api_page = (
+        ("/help", "/about", "/api") if frontend == "next" else ("/hypatia/default/help", "/hypatia/default/about", "/hypatia/default/api"))
+    # the id of the Help page's section on reporting a problem or requesting a feature, on each site
+    issues_anchor = "issues" if frontend == "next" else "h.issue-reports"
+
     def help_links_arrive(body: str) -> str | None:
         """Every link to a section of the Help page names a heading the Help page has: the API page sends
         visitors to the section on reporting a problem or requesting a feature (the owner's request,
         2026-12-13), and a renamed heading id would leave the link at the top of the page."""
-        anchors = set(re.findall(r'href="/hypatia/default/help#([^"]+)"', body))
-        if "h.issue-reports" not in anchors:
+        anchors = set(re.findall(r'href="' + re.escape(help_page) + r'#([^"]+)"', body))
+        if issues_anchor not in anchors:
             return "no link to the Help page's section on reporting a problem"
-        help_page = fetch(base_url + "/hypatia/default/help")[1].decode()
-        missing = sorted(anchor for anchor in anchors if f'id="{anchor}"' not in help_page)
+        help_body = fetch(base_url + help_page)[1].decode()
+        missing = sorted(anchor for anchor in anchors if f'id="{anchor}"' not in help_body)
         return f"the Help page has no heading with the id {missing}" if missing else None
 
     return [
-        ("/hypatia/default/api", help_links_arrive),
-        ("/hypatia/default/help", mentions(*help_words)),
-        ("/hypatia/default/about", mentions("mas/yr", "planetary radius", "planetary orbital inclination")),
-        ("/hypatia/default/api", api_examples_answer),
-        ("/hypatia/default/api", encoding_examples),
+        (api_page, help_links_arrive),
+        (help_page, mentions(*help_words)),
+        (about_page, mentions("mas/yr", "planetary radius", "planetary orbital inclination")),
+        (api_page, api_examples_answer),
+        (api_page, encoding_examples),
     ]
 
 
-def figure_settings_checks(base_url: str) -> list[tuple]:
+def figure_settings_checks(frontend: str, base_url: str) -> list[tuple]:
     """The sizes and places of the figures are the website's settings (hypatia/configs/website_settings.py, the
     section "the figures", since the review of 2026-12-13): the settings endpoint serves a number under every
-    name, and the Scatter plot's figure is drawn with them, not with a copy the frontend keeps."""
+    name, and the web2py Scatter plot's figure is drawn with them, not with a copy the frontend keeps (the Next.js
+    figures are drawn in the browser: scripts/plot_check.js reads their sizes there)."""
     names = ['plot_width', 'plot_height', 'plot_margin_left', 'axis_font_size', 'data_height', 'margin_top',
              'margin_right', 'margin_bottom', 'histogram_strip', 'histogram_gap', 'histogram_opacity',
              'colorbar_side', 'colorbar_side_gap', 'colorbar_thickness', 'legend_row', 'legend_per_row',
@@ -468,31 +557,43 @@ def figure_settings_checks(base_url: str) -> list[tuple]:
         differ = {name: (value, figure[name]) for name, value in drawn.items() if value != figure[name]}
         return f'drawn and served values differ: {differ}' if differ else None
 
-    return [
-        ('/hypatia/api/frontend/settings/', served),
-        ('/hypatia/default/graph.load', drawn_with_them),
-    ]
+    checks = [('/hypatia/api/frontend/settings/', served)]
+    if frontend == 'web2py':
+        checks.append(('/hypatia/default/graph.load', drawn_with_them))
+    return checks
 
 
-def large_request_checks(base_url: str) -> list[tuple]:
+def large_request_checks(frontend: str, base_url: str) -> list[tuple]:
     """The largest requests the plot and table pages make: every catalog selected, and a long pasted
-    star list. web2py passes these settings to the API in the URL, which once failed above 4 KB."""
+    star list. web2py posts them to its own page, which passes them to the API in a URL inside the
+    network (gunicorn allows any length; nginx once failed above 4 KB); the Next.js page posts them to
+    its route handler, and a page URL with the same settings (a shared link) must be answered too:
+    nginx and Node allow 64 KB."""
     catalog_ids = [catalog["id"] for catalog in json.loads(fetch(base_url + "/hypatia/api/v2/catalog/")[1])]
     # the test star (38 Vir) plus 999 more names: about 12 KB, a realistic paste from a target list
     star_list = "; ".join([TEST_STAR] + [f"HIP {number}" for number in range(1, 1000)])
-    checkboxes = {"show_all": "on", "show_thin_disk": "on", "show_thick_disk": "on"}
+    if frontend == "web2py":
+        checkboxes = {"show_all": "on", "show_thin_disk": "on", "show_thick_disk": "on"}
+        return [
+            # a new visitor, so settings saved by the checks above don't change these results
+            (NEW_SESSION, None),
+            ("/hypatia/default/launch", "Hypatia Catalog"),
+            ("/hypatia/default/graph.load", "plotly-graph-div", {"catalogs": catalog_ids, "cat_action": "only", **checkboxes}),
+            # the star list is entered with the plot settings, then the table shows those stars
+            ("/hypatia/default/graph.load", '$("#graph")', {"star_list": star_list, "star_action": "only", **checkboxes}),
+            ("/hypatia/default/table.load", "38 Vir"),
+        ]
     return [
-        # a new visitor, so settings saved by the checks above don't change these results
-        (NEW_SESSION, None),
-        ("/hypatia/default/launch", "Hypatia Catalog"),
-        ("/hypatia/default/graph.load", "plotly-graph-div", {"catalogs": catalog_ids, "cat_action": "only", **checkboxes}),
-        # the star list is entered with the plot settings, then the table shows those stars
-        ("/hypatia/default/graph.load", '$("#graph")', {"star_list": star_list, "star_action": "only", **checkboxes}),
-        ("/hypatia/default/table.load", "38 Vir"),
+        ("/data/scatter", "json", {"catalogs": ";".join(catalog_ids), "cat_action": "only"}),
+        ("/data/scatter", "json", {"star_list": star_list, "star_action": "only"}),
+        # the table of those stars
+        ("/data/table", "38 Vir", {"star_list": star_list, "star_action": "only", "tablecols": "names,Fe"}),
+        # the same star list in a page URL
+        ("/scatter?" + urllib.parse.urlencode({"star_list": star_list, "star_action": "only"}), "/_next/static/"),
     ]
 
 
-# keeps the web2py session cookie between requests, like a browser
+# keeps cookies (web2py's session) between requests, like a browser
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
@@ -501,15 +602,21 @@ def new_session() -> None:
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
-def fetch(url: str, data: dict | None = None) -> tuple[int, bytes]:
+def fetch(url: str, data: dict | str | None = None) -> tuple[int, bytes]:
     status, _, body = fetch_response(url, data)
     return status, body
 
 
-def fetch_response(url: str, data: dict | None = None) -> tuple[int, dict, bytes]:
+def fetch_response(url: str, data: dict | str | None = None) -> tuple[int, dict, bytes]:
     """The status, the headers (lower-case names) and the body of the answer."""
     request = urllib.request.Request(url)
-    if data is not None:
+    if isinstance(data, str):
+        # a body as written, for what the Next.js route handler must refuse
+        request = urllib.request.Request(url, data=data.encode(), headers={"Content-Type": "application/json"})
+    elif data is not None and "/data/" in url:
+        # the Next.js pages post their settings as JSON to their route handler
+        request = urllib.request.Request(url, data=json.dumps(data).encode(), headers={"Content-Type": "application/json"})
+    elif data is not None:
         request = urllib.request.Request(url, data=urllib.parse.urlencode(data, doseq=True).encode(), headers={
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
             "X-Requested-With": "XMLHttpRequest"})
@@ -520,11 +627,15 @@ def fetch_response(url: str, data: dict | None = None) -> tuple[int, dict, bytes
         return error.code, {name.lower(): value for name, value in error.headers.items()}, error.read()
 
 
-def check(base_url: str, path: str, expect, data: dict | None = None) -> str | None:
+def check(base_url: str, path: str, expect, data: dict | str | None = None) -> str | None:
     """None if the check passes, otherwise what went wrong. expect is a substring of the body, "json" or
     "found" for a JSON answer, a callable on the body, the HTTP status an answer must have, or a (status,
     content type) pair: the status and the start of the Content-Type header."""
-    status, headers, body = fetch_response(base_url + path, data)
+    try:
+        status, headers, body = fetch_response(base_url + path, data)
+    except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
+        # e.g. a redirect to an address that is not this site
+        return f"no response: {error}"
     if isinstance(expect, tuple):
         expect, content_type = expect
         if not headers.get("content-type", "").startswith(content_type):
@@ -571,7 +682,8 @@ def wait_for_site(base_url: str, seconds: int) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Check a running HySite.")
-    parser.add_argument("base_url", help="for example http://localhost:8081")
+    parser.add_argument("frontend", choices=["next", "web2py"], help="which frontend the URL serves")
+    parser.add_argument("base_url", help="for example http://localhost:8081 (next) or http://localhost:8083 (web2py)")
     parser.add_argument("--wait", type=int, default=300, help="seconds to wait for the site to start")
     args = parser.parse_args()
     base_url = args.base_url.rstrip("/")
@@ -579,8 +691,9 @@ def main() -> None:
     if not wait_for_site(base_url, args.wait):
         sys.exit(f"The site at {base_url} did not start within {args.wait} seconds")
     failures = 0
-    checks = (CHECKS + documentation_checks(base_url) + figure_settings_checks(base_url)
-              + large_request_checks(base_url))
+    pages = NEXT_CHECKS if args.frontend == "next" else WEB2PY_CHECKS
+    checks = (pages + API_CHECKS + documentation_checks(args.frontend, base_url)
+              + figure_settings_checks(args.frontend, base_url) + large_request_checks(args.frontend, base_url))
     for path, expect, *data in checks:
         if path == NEW_SESSION:
             new_session()
