@@ -8,9 +8,16 @@ API parsed the same names in graph_settings_from_request(); this module is the s
 """
 from api.web2py.data_process import (stellar_param_types_v2, planet_param_types_v2, axis_planet_param_types_v2,
                                      plot_norms, available_elements_v2)
+from hypatia.configs import website_settings
 from hypatia.configs.website_settings import (COLOR_PALETTES, DEFAULT_COLOR_PALETTE, BIN_TAGS, BIN_WARNINGS,
                                               LOG_BINS_WARNING, HYPATIA_PURPLE, DEFAULT_X_AXIS, DEFAULT_Y_AXIS,
                                               DEFAULT_SOLARNORM, DEFAULT_STATISTIC, DEFAULT_TABLE_COLUMNS)
+
+# the figure settings of hypatia.configs.website_settings that the frontend draws with (its section "the figures")
+FIGURE_SETTINGS = ['PLOT_WIDTH', 'PLOT_HEIGHT', 'PLOT_MARGIN_LEFT', 'AXIS_FONT_SIZE', 'DATA_HEIGHT', 'MARGIN_TOP',
+                   'MARGIN_RIGHT', 'MARGIN_BOTTOM', 'HISTOGRAM_STRIP', 'HISTOGRAM_GAP', 'HISTOGRAM_OPACITY',
+                   'COLORBAR_SIDE', 'COLORBAR_SIDE_GAP', 'COLORBAR_THICKNESS', 'LEGEND_ROW', 'LEGEND_PER_ROW',
+                   'DENSITY_BOTTOM', 'COLORBAR_GAP']
 
 # checkboxes: a page sends a toggle only when it is on, and lists its own toggles in "toggle_vars" so
 # the server knows which missing ones mean "off" (issue #40)
@@ -124,4 +131,6 @@ def settings_schema() -> dict:
                 fields=fields,
                 # the words and colours the frontend's own drawing needs (hypatia.configs.website_settings)
                 words=dict(log_bins_warning=LOG_BINS_WARNING),
-                colors=dict(hypatia_purple=HYPATIA_PURPLE))
+                colors=dict(hypatia_purple=HYPATIA_PURPLE),
+                # the sizes and places of what the plot pages draw, under their names in lower case
+                figure={name.lower(): getattr(website_settings, name) for name in FIGURE_SETTINGS})
