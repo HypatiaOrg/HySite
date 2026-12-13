@@ -422,7 +422,19 @@ def documentation_checks(base_url: str) -> list[tuple]:
                 problems.append(f'an unquoted name in "name": [{names}]')
         return "; ".join(problems) if problems else None
 
+    def help_links_arrive(body: str) -> str | None:
+        """Every link to a section of the Help page names a heading the Help page has: the API page sends
+        visitors to the section on reporting a problem or requesting a feature (the owner's request,
+        2026-12-13), and a renamed heading id would leave the link at the top of the page."""
+        anchors = set(re.findall(r'href="/hypatia/default/help#([^"]+)"', body))
+        if "h.issue-reports" not in anchors:
+            return "no link to the Help page's section on reporting a problem"
+        help_page = fetch(base_url + "/hypatia/default/help")[1].decode()
+        missing = sorted(anchor for anchor in anchors if f'id="{anchor}"' not in help_page)
+        return f"the Help page has no heading with the id {missing}" if missing else None
+
     return [
+        ("/hypatia/default/api", help_links_arrive),
         ("/hypatia/default/help", mentions(*help_words)),
         ("/hypatia/default/about", mentions("mas/yr", "planetary radius", "planetary orbital inclination")),
         ("/hypatia/default/api", api_examples_answer),
