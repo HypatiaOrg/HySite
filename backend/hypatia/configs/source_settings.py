@@ -68,4 +68,6 @@ nea_names_that_cause_wrong_simbad_references = {
     'Kepler-808', 'TIC 26417717', #NEA NAME: Gaia DR3 2129330577887487744
     'TOI-5319', 'TIC 246965431', #NEA NAME: Gaia DR3 102461087706561024
     'TIC 164882868', 'Kepler-983', #NEA NAME: Gaia DR3 2106370541711607680
+    'TOI-7394 B',  # NEA NAME: TOI-7394 B; SIMBAD reads this name as the planet TOI-7394b, not the star
+    'HIP 102295',  # NEA NAME: HD 197518 B; this HIP name is HD 197518 A, the other star of the pair
 }
