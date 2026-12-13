@@ -1,3 +1,4 @@
+from hypatia.configs.env_load import GAIA_ARCHIVE_OFF
 from hypatia.sources.gaia.query import GaiaQuery
 from hypatia.sources.simbad.ops import get_star_data
 from hypatia.object_params import ObjectParams, SingleParam
@@ -185,6 +186,10 @@ class GaiaLib:
         dr_number, gaia_star_id = parse_gaia_name(gaia_name)
         gaia_ref = self.__getattribute__(f'gaiadr{dr_number}_ref')
         test_output = gaia_ref.find(gaia_star_id=gaia_star_id)
+        if test_output is None and dr_number in GAIA_ARCHIVE_OFF:
+            # This release is switched off (configs/env_load.py): the archive is not asked, the star gets no
+            # values from the release, and no empty record is stored, which would say the archive had none.
+            return {}
         if test_output is None:
             # is data available on the ESA website?
             self.gaia_query.query_source([gaia_name], dr_num=dr_number)
