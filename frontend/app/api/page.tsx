@@ -28,9 +28,9 @@ export default function ApiPage() {
             <Callout kind="info">
                 <b>Data access no longer requires an API Key.</b>
             </Callout>
-            {/* The sentence below is a draft written 2026-12-13 for the science team to approve or replace: the
-                owner asked for a link from this page to the Help page's section on reporting a problem or
-                requesting a feature; the same words as the web2py API page's. The two "reach out" links further
+            {/* The sentence below was drafted 2026-12-13 and approved the same day with the rest of the pull
+                request's text: the owner asked for a link from this page to the Help page's section on reporting
+                a problem or requesting a feature; the same words as the web2py API page's. The two "reach out" links further
                 down add no words. */}
             <p className="mb-2.5">
                 To report a problem with the API or to request a feature, see{" "}
