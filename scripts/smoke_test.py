@@ -537,7 +537,7 @@ def figure_settings_checks(frontend: str, base_url: str) -> list[tuple]:
     name, and the web2py Scatter plot's figure is drawn with them, not with a copy the frontend keeps (the Next.js
     figures are drawn in the browser: scripts/plot_check.js reads their sizes there)."""
     names = ['plot_width', 'plot_height', 'plot_margin_left', 'axis_font_size', 'data_height', 'margin_top',
-             'margin_right', 'margin_bottom', 'histogram_strip', 'histogram_gap', 'histogram_opacity',
+             'margin_right', 'margin_bottom', 'histogram_strip', 'histogram_gap', 'histogram_margin_right', 'histogram_opacity',
              'colorbar_side', 'colorbar_side_gap', 'colorbar_thickness', 'legend_row', 'legend_per_row',
              'density_bottom', 'colorbar_gap']
 

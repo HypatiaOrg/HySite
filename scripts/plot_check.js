@@ -5,7 +5,10 @@
 // into the title on 2026-12-06); on the Next.js page, a changed axis empties its bin size box (issue
 // #56; the web2py page's reset is checked by the smoke test, which can see its session); and the Scatter,
 // Target Lists and Density Map plots show one view of the data: the same data area, in pixels and in place,
-// with the same ranges and ticks, the histograms along the axes on or off (the owner's choice, 2026-12-06).
+// with the same ranges (the owner's choice, 2026-12-06); with the histograms along the axes on, the figure keeps
+// its size, the data area is smaller with the same shape, the settings form does not move, the two bin size boxes
+// are on two lines, and the histogram page's legend lies inside its plot (the project scientist's requests,
+// 2026-12-13).
 //
 //   npm install playwright-core            (anywhere; then run from that folder, or set NODE_PATH)
 //   node scripts/plot_check.js web2py http://localhost screenshots/some-folder
@@ -88,9 +91,12 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
     JSON.stringify({ note: density.note, plot: density.plot, svgHeight: density.svgHeight }));
   if (shots) await page.screenshot({ path: `${shots}/${frontend}-density-note.png` });
 
-  // the three plots of the data, each with its histograms off and on: one data area, one set of ranges and ticks,
-  // and the tick labels on the same pixels, measured from the figure's top left (the Density Map's own tick
-  // length and frame width moved its labels 1 to 2 px, 2026-12-06)
+  // The three plots of the data, each with its histograms off and on. The plots show one view of the data: one
+  // data area and one set of ranges for all three, the tick labels on the same pixels (the Density Map's own
+  // tick length and frame width moved its labels 1 to 2 px, 2026-12-06). With the histograms on, the figure
+  // keeps its size, so the settings form beside it stays where it is, and the data area is drawn smaller inside
+  // it with the same shape (the project scientist's request, 2026-12-13; until then the figure grew by 143 px
+  // each way, which pushed the form under the plot).
   const view = () => page.evaluate(() => {
     const plot = document.querySelector('.js-plotly-plot, .plotly-graph-div');
     const fl = plot._fullLayout; const x = fl.xaxis, y = fl.yaxis;
@@ -99,9 +105,14 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
       const r = t.getBoundingClientRect();
       return [t.textContent, Math.round(r.left - origin.left), Math.round(r.top - origin.top)];
     });
+    // the settings form: the box of its first field's heading ("Filter:")
+    const heading = [...document.querySelectorAll('dt, label, legend, span, div')].find((e) => /^Filter:?$/.test(e.textContent.trim()));
+    const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; };
+    const bins = ['xhist_bin_size', 'yhist_bin_size'].map((id) => document.getElementById(id))
+      .filter((el) => el && el.getBoundingClientRect().width > 0).map((el) => Math.round(el.getBoundingClientRect().top));
     return { area: [Math.round(x._offset), Math.round(y._offset), Math.round(x._length), Math.round(y._length)],
+             figure: [fl.width, fl.height], form: box(heading), bins,
              xrange: x.range.map((v) => +v.toFixed(6)), yrange: y.range.map((v) => +v.toFixed(6)),
-             xticks: (x._vals || []).map((t) => +t.x.toFixed(6)), yticks: (y._vals || []).map((t) => +t.x.toFixed(6)),
              xlabels: labels('.xtick text'), ylabels: labels('.ytick text') };
   });
   const views = {};
@@ -114,26 +125,53 @@ const plotText = (pattern) => [...document.querySelectorAll('.js-plotly-plot tex
     await page.waitForTimeout(2500);
     await drawn();
     views[`${kind} histograms ${on ? 'off' : 'on'}`] = await view();
+    if (shots) await page.screenshot({ path: `${shots}/${frontend}-${kind}-histograms-${on ? 'off' : 'on'}.png` });
     await page.click('#' + histToggle[kind]);   // back as it was
     await page.waitForTimeout(1500);
   }
-  // the area's size and left edge are one; its top is 50 px down, or 193 with the histogram strip above it
-  const first = Object.values(views)[0];
+  // the area without the histograms: 650 by 509 px at x 70, y 50. With them: a strip of 130 px and a gap of 13
+  // above it, so 366 px tall at y 193, and as wide as its shape makes it (366 * 650 / 509 = 467)
+  const AREAS = { off: [70, 50, 650, 509], on: [70, 193, 467, 366] };
+  const firstOf = {};
   for (const [name, one] of Object.entries(views)) {
-    const top = name.endsWith('on') ? 50 + 143 : 50;
-    ok(`${frontend}: ${name}: the data area is ${first.area[2]} by ${first.area[3]} px at x ${first.area[0]}, y ${top}`,
-      one.area[0] === first.area[0] && one.area[1] === top && one.area[2] === first.area[2] && one.area[3] === first.area[3], JSON.stringify(one.area));
-    ok(`${frontend}: ${name}: the ranges and ticks are the scatter plot's`,
-      JSON.stringify([one.xrange, one.yrange, one.xticks, one.yticks]) === JSON.stringify([first.xrange, first.yrange, first.xticks, first.yticks]),
-      JSON.stringify([one.xrange, one.yrange]));
-    // the labels lie where the first view's lie, the histogram strip's 143 px lower when the strips are shown
-    const shifted = (labels, down) => labels.map(([text, left, top]) => [text, left, top + down]);
-    const down = (name.endsWith('on') ? 143 : 0) - (Object.keys(views)[0].endsWith('on') ? 143 : 0);
-    ok(`${frontend}: ${name}: the tick labels lie on the same pixels as the scatter plot's`,
-      JSON.stringify([one.xlabels, one.ylabels]) === JSON.stringify([shifted(first.xlabels, down), shifted(first.ylabels, down)]),
+    const kind = name.split(' ')[0], state = name.endsWith('on') ? 'on' : 'off';
+    const first = firstOf[state] = firstOf[state] || one;
+    const scatter = Object.values(views)[0];
+    ok(`${frontend}: ${name}: the data area is ${AREAS[state][2]} by ${AREAS[state][3]} px at x ${AREAS[state][0]}, y ${AREAS[state][1]}`,
+      JSON.stringify(one.area) === JSON.stringify(AREAS[state]), JSON.stringify(one.area));
+    ok(`${frontend}: ${name}: the ranges are the scatter plot's`,
+      JSON.stringify([one.xrange, one.yrange]) === JSON.stringify([scatter.xrange, scatter.yrange]), JSON.stringify([one.xrange, one.yrange]));
+    ok(`${frontend}: ${name}: the tick labels lie on the same pixels as the first plot's with the histograms ${state}`,
+      JSON.stringify([one.xlabels, one.ylabels]) === JSON.stringify([first.xlabels, first.ylabels]),
       JSON.stringify({ x: one.xlabels.slice(0, 2), y: one.ylabels.slice(0, 2), first: [first.xlabels.slice(0, 2), first.ylabels.slice(0, 2)] }));
+    if (state === 'on') {
+      const off = views[`${kind} histograms off`];
+      ok(`${frontend}: ${kind}: the figure is the same size with the histograms on, and the settings form has not moved`,
+        JSON.stringify(one.figure) === JSON.stringify(off.figure) && JSON.stringify(one.form) === JSON.stringify(off.form) && one.form !== null,
+        JSON.stringify({ on: [one.figure, one.form], off: [off.figure, off.form] }));
+      ok(`${frontend}: ${kind}: the data area keeps its shape (650 to 509) with the histograms on`,
+        Math.abs(one.area[2] / one.area[3] - 650 / 509) < 0.005, (one.area[2] / one.area[3]).toFixed(4));
+      // measured after a click on the toggle: the web2py page then showed the two boxes on one line (2026-12-13)
+      ok(`${frontend}: ${kind}: the X and Y bin size boxes are on two lines`,
+        one.bins.length === 2 && one.bins[1] - one.bins[0] >= 30, JSON.stringify(one.bins));
+    }
   }
-  ok(`${frontend}: the data area is 650 by 509 px`, first.area[2] === 650 && first.area[3] === 509, JSON.stringify(first.area));
+
+  // the histogram page's legend lies inside the plot area, in its top left corner: Plotly's default place, outside
+  // the top right corner, was cut off by the figure's edge (the project scientist's report, 2026-12-13)
+  await page.goto(base + pages[frontend].hist, { waitUntil: 'networkidle' });
+  await drawn();
+  const histLegend = await page.evaluate(() => {
+    const plot = document.querySelector('.js-plotly-plot, .plotly-graph-div');
+    const box = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
+    const legend = plot.querySelector('.legend'), area = plot.querySelector('.nsewdrag');
+    return { legend: legend && box(legend), area: box(area), entries: [...plot.querySelectorAll('.legend .legendtext')].map((t) => t.textContent) };
+  });
+  ok(`${frontend}: the histogram's legend is whole, inside the plot area, in its left half`,
+    histLegend.legend && histLegend.entries.length >= 2 && histLegend.legend.left >= histLegend.area.left && histLegend.legend.top >= histLegend.area.top
+      && histLegend.legend.right <= (histLegend.area.left + histLegend.area.right) / 2 && histLegend.legend.bottom <= histLegend.area.bottom,
+    JSON.stringify(histLegend));
+  if (shots) await page.screenshot({ path: `${shots}/${frontend}-hist-legend.png` });
 
   // the hover labels with the histogram strips shown: the cursor on the first star's point brings up its name
   // (the Next.js labels threw on the strips' traces, and looked for the points 143 px too high, until 2026-12-07)

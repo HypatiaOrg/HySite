@@ -105,6 +105,7 @@ MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM = FIGURE['margin_top'], FIGURE['margin_r
 # the data area's width: the plain figure's, less its left and right margins
 DATA_WIDTH = PLOT_WIDTH - PLOT_MARGIN_LEFT - MARGIN_RIGHT
 HISTOGRAM_STRIP, HISTOGRAM_GAP = FIGURE['histogram_strip'], FIGURE['histogram_gap']
+HISTOGRAM_MARGIN_RIGHT = FIGURE['histogram_margin_right']
 HISTOGRAM_OPACITY = FIGURE['histogram_opacity']
 COLORBAR_SIDE, COLORBAR_SIDE_GAP = FIGURE['colorbar_side'], FIGURE['colorbar_side_gap']
 COLORBAR_THICKNESS = FIGURE['colorbar_thickness']

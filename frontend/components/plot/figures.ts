@@ -63,10 +63,14 @@ export type Figure = {
 // is the one cast
 const trace = (spec: Record<string, unknown>): Data => spec as unknown as Data;
 
-// the figure's width, height and margins around the fixed data area, and the paper domains of the data axes and
-// of the histograms' count axes: with showHist the plot grows by a strip and a gap above and beside the data
-// area; bottomExtra is room under the x axis title (the Density Map's colour bar, the Target Lists legend).
-// Every figure of the three plots is laid out by this, so their data areas coincide
+// the figure's width, height and margins, and the paper domains of the data axes and of the histograms' count
+// axes. The figure is one size with the histograms on or off, so the settings form beside it stays where it is:
+// with showHist the data area is drawn smaller inside the same figure, keeping its aspect ratio, with a strip of
+// histogram_strip px above it and a strip beside it that takes the width left over, to histogram_margin_right px
+// from the figure's edge (the project scientist's request, 2026-12-13; until then the area kept its size and the
+// figure grew). bottomExtra is room under the x axis title (the Density Map's colour bar, the Target Lists
+// legend), rightExtra room beside the plot (the Scatter plot's colour bar). Every figure of the three plots is
+// laid out by this, so their data areas coincide
 export type Geometry = {
     width: number;
     height: number;
@@ -78,12 +82,21 @@ export type Geometry = {
     histY: [number, number];
 };
 export function figureGeometry(showHist: boolean, bottomExtra = 0, rightExtra = 0): Geometry {
-    const grow = showHist ? fig().histogram_gap + fig().histogram_strip : 0;
-    const extentW = dataWidth() + grow,
-        extentH = fig().data_height + grow;
+    const marginRight = showHist ? fig().histogram_margin_right : fig().margin_right;
+    const extentW = fig().plot_width - fig().plot_margin_left - marginRight,
+        extentH = fig().data_height;
+    let dataW = dataWidth(),
+        dataH = fig().data_height;
+    if (showHist) {
+        // the largest area of the data area's shape that leaves a gap and a strip above it and beside it
+        const strips = fig().histogram_gap + fig().histogram_strip;
+        const scale = Math.min((extentW - strips) / dataW, (extentH - strips) / dataH);
+        dataW *= scale;
+        dataH *= scale;
+    }
     const margin = {
         l: fig().plot_margin_left,
-        r: fig().margin_right + rightExtra,
+        r: marginRight + rightExtra,
         t: fig().margin_top,
         b: fig().margin_bottom + bottomExtra,
     };
@@ -92,10 +105,10 @@ export function figureGeometry(showHist: boolean, bottomExtra = 0, rightExtra = 
         height: fig().margin_top + extentH + margin.b,
         margin,
         extent: [extentW, extentH],
-        pointsX: [0, dataWidth() / extentW],
-        pointsY: [0, fig().data_height / extentH],
-        histX: [(dataWidth() + fig().histogram_gap) / extentW, 1],
-        histY: [(fig().data_height + fig().histogram_gap) / extentH, 1],
+        pointsX: [0, dataW / extentW],
+        pointsY: [0, dataH / extentH],
+        histX: [(dataW + fig().histogram_gap) / extentW, 1],
+        histY: [(dataH + fig().histogram_gap) / extentH, 1],
     };
 }
 
@@ -464,6 +477,10 @@ export function histFigure(data: HistData, normalize: boolean, inverse: boolean,
         barmode: "overlay",
         bargap: 0,
         annotations: [citation()],
+        // the legend in the top left corner of the plot area, over the headroom above the bars: by default
+        // Plotly put it outside the top right corner, where the figure's edge cut it off (the project
+        // scientist's request, 2026-12-13)
+        legend: {x: 0.01, xanchor: "left", y: 0.99, yanchor: "top", bgcolor: "rgba(255,255,255,0.8)"},
     };
     return {data: traces, layout};
 }

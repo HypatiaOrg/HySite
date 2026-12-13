@@ -22,6 +22,7 @@ export type FigureSettings = Record<
     | "data_height"
     | "density_bottom"
     | "histogram_gap"
+    | "histogram_margin_right"
     | "histogram_opacity"
     | "histogram_strip"
     | "legend_per_row"

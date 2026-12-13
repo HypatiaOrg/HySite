@@ -82,9 +82,13 @@ AXIS_FONT_SIZE = 16
 # three plots show the same view of the data and can be laid over each other (the owner's choice, 2026-12-06,
 # answering question 1 of the issue #56 reply; the API decides the axis ranges by one rule for the same reason).
 # The area is what the Scatter plot had in its 750 by 625 figure: 650 by 509 px (the width is PLOT_WIDTH less the
-# left and right margins), the y axis line at x = 70 and the top of the area 50 px down. The figure grows around
-# it: a histogram strip of HISTOGRAM_STRIP px above and beside it, HISTOGRAM_GAP px off, and below it a colour bar
-# or legend rows in the bottom margin
+# left and right margins), the y axis line at x = 70 and the top of the area 50 px down. A colour bar or legend
+# rows go in the margins around it.
+# With the histograms along the axes switched on, the figure stays the size it was, so the filters and buttons
+# beside it stay where they are, and the data area is drawn smaller inside it, keeping its aspect ratio (the
+# project scientist's request, 2026-12-13; until then the area kept its size and the figure grew around it, which
+# pushed the settings form under the plot). The strip above the area is HISTOGRAM_STRIP px tall, HISTOGRAM_GAP px
+# off; the strip beside it takes the width that is left, to HISTOGRAM_MARGIN_RIGHT px from the figure's edge.
 DATA_HEIGHT = 509
 MARGIN_TOP = 50
 MARGIN_RIGHT = 30
@@ -92,6 +96,9 @@ MARGIN_RIGHT = 30
 MARGIN_BOTTOM = 66
 HISTOGRAM_STRIP = 130
 HISTOGRAM_GAP = 13
+# the right margin of a figure with the histograms on: less than MARGIN_RIGHT, so the histogram beside the plot
+# stands closer to the settings form (requested 2026-12-13; the number is a first proposal, for review)
+HISTOGRAM_MARGIN_RIGHT = 15
 # the Target Lists plot's histograms, one per list, drawn over each other: how opaque each is (0 to 1)
 HISTOGRAM_OPACITY = 0.5
 # the Scatter plot's colour bar (a z axis): room beside the plot in the right margin for the bar, COLORBAR_SIDE_GAP
