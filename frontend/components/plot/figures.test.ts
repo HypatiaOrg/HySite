@@ -154,10 +154,10 @@ describe("the one view of the data (2026-12-06)", () => {
         ] as Array<[keyof typeof figures, keyof typeof figures]>) {
             expect(figures[withHistograms].layout.width).toBe(figures[plain].layout.width);
             expect(figures[withHistograms].layout.height).toBe(figures[plain].layout.height);
-            // a strip of 130 px and a gap of 13 above the area: 509 - 143 = 366 px tall, and as wide as its
-            // shape makes it, 366 * 650 / 509
+            // a strip of 87 px and a gap of 13 above the area: 509 - 100 = 409 px tall, and as wide as its
+            // shape makes it, 409 * 650 / 509
             const area = dataArea(figures[withHistograms]);
-            expect(area).toEqual({left: PLOT_MARGIN_LEFT, top: 50 + 143, w: 467, h: 366});
+            expect(area).toEqual({left: PLOT_MARGIN_LEFT, top: 50 + 100, w: 522, h: 409});
             const [xd, yd] = [figures[withHistograms].layout.xaxis!.domain!, figures[withHistograms].layout.yaxis!.domain!];
             const m = figures[withHistograms].layout.margin as {l: number; r: number; t: number; b: number};
             const extentW = figures[withHistograms].layout.width! - m.l - m.r,
@@ -175,10 +175,10 @@ describe("the one view of the data (2026-12-06)", () => {
         expect(hasColorAxis(scatter)).toBe(false);
         expect(hasColorAxis(coloured)).toBe(true);
         // the figure is 750 px and the bar's room wide, histograms or not; with them the plot's extent reaches
-        // 15 px further right and the data area, and so the bar, is 366 px tall
+        // 15 px further right and the data area, and so the bar, is 409 px tall
         for (const [showHist, extentW, dataH] of [
             [false, 650, 509],
-            [true, 665, 366],
+            [true, 665, 409],
         ] as Array<[boolean, number, number]>) {
             const figure = scatterFigure(coloured, false, {showHist})!;
             expect(figure.layout.width).toBe(750 + COLORBAR_SIDE);
