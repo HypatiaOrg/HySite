@@ -92,7 +92,7 @@ services:
         environment:
             # where the pages fetch their data when rendering on the server
             API_BASE_SERVER: "http://django-api:8111/"
-            DEBUG: "${DEBUG:-true}"
+            DEBUG: "${DEBUG:-false}"
         read_only: "${READ_ONLY:-false}"
         volumes:
             # the fetch and image caches Next.js writes while it runs
@@ -125,7 +125,7 @@ services:
             CLIENT_TLS: "${CLIENT_TLS:-true}"
             CONNECTION_STRING: ${CONNECTION_STRING:-none}
             INTERACTIVE_STARNAMES: "${INTERACTIVE_STARNAMES:-true}"
-            DEBUG: "${DEBUG:-true}"
+            DEBUG: "${DEBUG:-false}"
             # gunicorn 25.1+ puts its control socket here; $HOME is not writable with READ_ONLY=true
             XDG_RUNTIME_DIR: /var/tmp
             # as for the frontend: more than one worker, so one big API request does not block the

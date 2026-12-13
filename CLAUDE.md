@@ -36,7 +36,7 @@ notes belong in `CLAUDE.local.md` beside it, which git ignores.
   fix. Date a decision when you record one ("the science team's choice, 2026-11-03"). End with the
   `Co-Authored-By` trailer the tool gives you.
 - No feature changes without asking. Bug fixes, documentation, tests and upgrades are welcome. Ask before
-  changing a beginner-friendly default (`DEBUG` is true by default on purpose).
+  changing a default a beginner relies on.
 - Leave a hand-off note when a session ends mid-task: what is done, what is in flight, what the next
   session should do first.
 
