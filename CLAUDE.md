@@ -39,8 +39,8 @@ notes belong in `CLAUDE.local.md` beside it, which git ignores.
   changing a default a beginner relies on.
 - The README stays short: what the project is, and where to go next (the wiki, the issue tracker, the code
   of conduct, the licence, the server's update job). How something works, how to run it and what a setting
-  does belong in the wiki; write that as a wiki page, or a draft of one for a maintainer to post, and give the
-  README a link at most. A maintainer's choice, 2026-12-13, when four sections an agent had added to the README
+  does belong in the wiki; write that as a wiki page in the wiki's clone (`HySite.wiki/`, under "Where things
+  live"), and give the README a link at most. A maintainer's choice, 2026-12-13, when four sections an agent had added to the README
   were taken out again.
 - Leave a hand-off note when a session ends mid-task: what is done, what is in flight, what the next
   session should do first.
@@ -119,6 +119,13 @@ The code is baked into the images: rebuild the service you changed before testin
   `plot_plotly.py`), `components/plot/PlotControls.tsx` and `PlotPage.tsx` the pages around them.
 - `compose.yaml` and `compose.test.yaml`; `example.env` documents the settings; `test.env` is the test
   stack's.
+- `HySite.wiki/`: a clone of the GitHub wiki, which is a repository of its own with one Markdown file per page
+  (`git clone https://github.com/HypatiaOrg/HySite.wiki.git` at the top of the checkout; git ignores it here).
+  Edit the pages there and commit there, in the wiki's repository, not this one; a person pushes. Pull it and
+  read the pages before saying what the wiki holds or lacks: a draft kept elsewhere can be older than the page.
+  A page's file name is its title with hyphens, its address is `https://github.com/HypatiaOrg/HySite/wiki/`
+  and the file name without `.md`, and a new page needs a link from `Home.md`. When the site changes what a
+  page describes, the page changes in the same piece of work. A maintainer's choice, 2026-12-13.
 
 ## Traps
 

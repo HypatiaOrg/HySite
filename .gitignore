@@ -187,3 +187,5 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+# a clone of the GitHub wiki, a repository of its own (CLAUDE.md, "Where things live")
+HySite.wiki
