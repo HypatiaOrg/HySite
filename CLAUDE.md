@@ -37,6 +37,11 @@ notes belong in `CLAUDE.local.md` beside it, which git ignores.
   `Co-Authored-By` trailer the tool gives you.
 - No feature changes without asking. Bug fixes, documentation, tests and upgrades are welcome. Ask before
   changing a default a beginner relies on.
+- The README stays short: what the project is, and where to go next (the wiki, the issue tracker, the code
+  of conduct, the licence, the server's update job). How something works, how to run it and what a setting
+  does belong in the wiki; write that as a wiki page, or a draft of one for a maintainer to post, and give the
+  README a link at most. A maintainer's choice, 2026-12-13, when four sections an agent had added to the README
+  were taken out again.
 - Leave a hand-off note when a session ends mid-task: what is done, what is in flight, what the next
   session should do first.
 - There is a credentialed repository outside of this sandbox. 
@@ -108,7 +113,7 @@ The code is baked into the images: rebuild the service you changed before testin
 - `scripts/`: `smoke_test.py`, `plot_check.js` and `table_header_check.js` (the browser checks, with
   Playwright), `compare_pages.py`, `make_test_data.py`, `refresh_versions.py`, `next_frontend.sh` (the Next.js
   container's switch), the Mongo backup and restore scripts. `mongo/test_data/` is the sample database.
-- `backend/db_admin.py`: the database's users (the README's table). The test stack's API logs in as a user that
+- `backend/db_admin.py`: the database's users (the wiki page "Database users"). The test stack's API logs in as a user that
   can read only the `public` database, as the server's does, so a read of anything else fails the smoke test.
 - `frontend/`: the Next.js frontend. `components/plot/figures.ts` draws the figures (the twin of
   `plot_plotly.py`), `components/plot/PlotControls.tsx` and `PlotPage.tsx` the pages around them.
