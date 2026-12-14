@@ -123,6 +123,8 @@ The code is baked into the images: rebuild the service you changed before testin
   (`git clone https://github.com/HypatiaOrg/HySite.wiki.git` at the top of the checkout; git ignores it here).
   Edit the pages there and commit there, in the wiki's repository, not this one; a person pushes. Pull it and
   read the pages before saying what the wiki holds or lacks: a draft kept elsewhere can be older than the page.
+  List the pages with `git ls-files`, not `ls`: a page whose name begins with a dot (the `.env` page) is hidden
+  from `ls`, and on 2026-12-13 an agent called its links dead and wrote a second page.
   A page's file name is its title with hyphens, its address is `https://github.com/HypatiaOrg/HySite/wiki/`
   and the file name without `.md`, and a new page needs a link from `Home.md`. When the site changes what a
   page describes, the page changes in the same piece of work. A maintainer's choice, 2026-12-13.
